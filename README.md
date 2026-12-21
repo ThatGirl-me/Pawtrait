@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v1.4.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v1.5.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,13 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v1.4.0
+### 🆕 What’s New — v1.5.0
+
+- Error messages now name the provider and the reason, and show what the model said when it answers with text instead of an image.
+- More image reply formats are understood on every provider.
+- Behind the scenes, the code is split into small files, one per provider.
+
+### Earlier — v1.4.0
 
 - **NovelAI, directly:** V5, V4.5, V4 and V3 models, with separate character prompts, negative prompt, steps, guidance, sampler and seed. See [NovelAI](#-novelai) below.
 - **Security fix:** prompts and names can no longer run code in the gallery or popups.
@@ -242,3 +248,15 @@ Made by ThatGirl / Puppy
 For storytellers, dreamers, and soft girls with messy imaginations 🐾✨
 
 “Made with paws and spite.”
+
+---
+
+### 🛠️ For developers
+
+There is no build step. `index.js` starts the extension, and the rest is in `src/`:
+
+- `src/providers/`: one file per provider. `index.js` there explains how to add one.
+- `src/image-request.js`: builds the request that every provider receives.
+- `src/host.js`: everything imported from SillyTavern or SillyBunny.
+
+Run the tests with Node 22.15 or newer: `node --test "tests/*.test.mjs"`

@@ -3,10 +3,13 @@
  * Request shape follows NovelAI's own spec: https://image.novelai.net/docs/openapi.json
  */
 
-export const NOVELAI_IMAGE_URL = 'https://image.novelai.net/ai/generate-image';
+import { getOneMegapixelDimensions } from '../image-options.js';
+import { getReferences, postJson } from './request.js';
+
+const NOVELAI_IMAGE_URL = 'https://image.novelai.net/ai/generate-image';
 
 // NovelAI has no public endpoint that lists image models.
-export const NOVELAI_MODELS = [
+const NOVELAI_MODELS = [
     { id: 'nai-diffusion-5-full', name: 'NAI Diffusion V5 Full' },
     { id: 'nai-diffusion-5-curated', name: 'NAI Diffusion V5 Curated' },
     { id: 'nai-diffusion-4-5-full', name: 'NAI Diffusion V4.5 Full' },
@@ -109,41 +112,40 @@ export function buildNovelAIRequest(request, { width, height }) {
     return { action: 'generate', input: base, model, parameters };
 }
 
-/**
- * Sends exactly one request. NovelAI asks that every generation be started by a person, so never retry here.
- * @returns {Promise<{imageData: string, mimeType: string, seed: number}>}
- */
-export async function sendNovelAIRequest(body, apiKey) {
-    const response = await fetch(NOVELAI_IMAGE_URL, {
-        method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-            // Without this the API answers with a ZIP file.
-            'Accept': 'application/json',
-        },
-        body: JSON.stringify(body),
-    });
+const ERROR_HINTS = {
+    401: 'The Persistent API Token was rejected. Copy it again from NovelAI: User Settings > Account.',
+    402: 'An active NovelAI subscription or more Anlas is needed.',
+    429: 'NovelAI is still working on another generation, or you are sending too many. Wait a moment and try again.',
+};
 
-    const text = await response.text();
-    let json = null;
-    try {
-        json = JSON.parse(text);
-    } catch {
-        // Handled below: errors can be plain text.
-    }
+export const novelai = {
+    id: 'novelai',
+    name: 'NovelAI',
+    staticModels: NOVELAI_MODELS,
+    defaultModel: 'nai-diffusion-4-5-full', // V5 has a usage limit even on Opus.
+    modelsTestUrl: 'https://image.novelai.net/user/subscription',
+    chatModelsUrl: 'https://text.novelai.net/oa/v1/models',
+    chatUrl: 'https://text.novelai.net/oa/v1/chat/completions',
+    defaultApiEndpoint: NOVELAI_IMAGE_URL,
 
-    if (!response.ok) {
-        const hints = {
-            401: 'The Persistent API Token was rejected. Copy it again from NovelAI: User Settings > Account.',
-            402: 'An active NovelAI subscription or more Anlas is needed.',
-            429: 'NovelAI is still working on another generation, or you are sending too many. Wait a moment and try again.',
-        };
-        const detail = json?.message || text.slice(0, 200);
-        throw new Error([`NovelAI error ${response.status}`, detail, hints[response.status]].filter(Boolean).join(': '));
-    }
+    /** Sends exactly one request. NovelAI asks that every generation be started by a person, so never retry here. */
+    async generate(request, { apiKey }) {
+        if (getReferences(request).length > 0) {
+            toastr.warning('Reference images are not supported for NovelAI yet, so they were left out.', 'Pawtrait');
+        }
 
-    const image = json?.images?.[0];
-    if (!image?.image) throw new Error('NovelAI returned no image.');
-    return { imageData: image.image, mimeType: 'image/png', seed: image.seed ?? body.parameters.seed };
-}
+        const body = buildNovelAIRequest(request, getOneMegapixelDimensions(request.aspect_ratio));
+        let result;
+        try {
+            // Without this Accept header the API answers with a ZIP file.
+            result = await postJson(NOVELAI_IMAGE_URL, body, { label: this.name, apiKey, headers: { 'Accept': 'application/json' } });
+        } catch (error) {
+            const hint = ERROR_HINTS[error.status];
+            throw hint ? new Error(`${error.message}. ${hint}`) : error;
+        }
+
+        const image = result.images?.[0];
+        if (!image?.image) throw new Error('NovelAI returned no image.');
+        return { imageData: image.image, mimeType: 'image/png', seed: image.seed ?? body.parameters.seed };
+    },
+};

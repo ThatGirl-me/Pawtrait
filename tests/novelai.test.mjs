@@ -1,7 +1,9 @@
 // Run with: node --test "tests/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNovelAIRequest, sendNovelAIRequest, splitCharacterPrompts, NOVELAI_DEFAULT_NEGATIVE } from '../novelai.js';
+import './setup.mjs';
+
+const { buildNovelAIRequest, novelai, splitCharacterPrompts, NOVELAI_DEFAULT_NEGATIVE } = await import('../src/providers/novelai.js');
 
 const size = { width: 832, height: 1216 };
 const build = (extra = {}) => buildNovelAIRequest({ model: 'nai-diffusion-4-5-full', prompt: '1girl, forest | girl, red hair', ...extra }, size);
@@ -49,12 +51,13 @@ test('defaults: V5 params version, random seed, unsupported sampler, negative pr
 test('response parsing and errors', async (t) => {
     let call;
     const reply = (status, body) => t.mock.method(globalThis, 'fetch', async (...args) => { call = args; return new Response(body, { status }); });
+    const generate = () => novelai.generate({ model: 'nai-diffusion-4-5-full', prompt: '1girl' }, { apiKey: 'pst-x' });
     reply(201, JSON.stringify({ images: [{ image: 'iVBORw0', index: 0, seed: 77 }] }));
-    assert.deepEqual(await sendNovelAIRequest(build(), 'pst-x'), { imageData: 'iVBORw0', mimeType: 'image/png', seed: 77 });
+    assert.deepEqual(await generate(), { imageData: 'iVBORw0', mimeType: 'image/png', seed: 77 });
     assert.equal(call[1].headers.Accept, 'application/json');
     assert.equal(call[1].headers.Authorization, 'Bearer pst-x');
     reply(401, '{"statusCode":401,"message":"Unauthorized"}');
-    await assert.rejects(sendNovelAIRequest(build(), 'x'), /401: Unauthorized: The Persistent API Token/);
+    await assert.rejects(generate(), /401: Unauthorized\. The Persistent API Token/);
     reply(502, 'Bad gateway');
-    await assert.rejects(sendNovelAIRequest(build(), 'x'), /502: Bad gateway/);
+    await assert.rejects(generate(), /502: Bad gateway/);
 });
