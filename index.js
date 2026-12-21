@@ -22,6 +22,7 @@ import {
     updateSavedCharactersList,
 } from './src/characters.js';
 import { bindConnectionEvents, bindConnectionTest } from './src/connection.js';
+import { moveGalleryToFiles } from './src/gallery.js';
 import { bindGenerationEvents, bindPromptPreview, slashCommandHandler } from './src/generate.js';
 import { addRuntimeLog, bindLogEvents } from './src/logs.js';
 import { bindMessageButton, injectAllMessageButtons } from './src/message-popup.js';
@@ -127,4 +128,5 @@ jQuery(async () => {
     }));
 
     addRuntimeLog('info', 'Pawtrait extension loaded');
+    moveGalleryToFiles();
 });

@@ -3,7 +3,7 @@
 import { saveSettings, saveSettingsDebounced } from './host.js';
 import { getCharacterAvatar, getUserAvatar } from './characters.js';
 import { showErrorPopup } from './error-popup.js';
-import { addToGallery, clearGallery } from './gallery.js';
+import { addToGallery, clearGallery, getPreviousImage } from './gallery.js';
 import { normalizeAspectRatioValue } from './image-options.js';
 import { buildImageRequest, requireApiAccess, sendImageRequest } from './image-request.js';
 import { addRuntimeLog } from './logs.js';
@@ -15,7 +15,6 @@ import {
 import { updateGenerationControlOptions } from './models-ui.js';
 import { buildPromptText, getRecentMessages } from './prompt.js';
 import { defaultSettings, extensionName, getSettings } from './settings.js';
-import { toImageDataUrl } from './util.js';
 
 async function generateImage() {
     const settings = getSettings();
@@ -46,7 +45,7 @@ async function generateImage() {
         if (result) {
             $('#nig_preview_image').attr('src', `data:${result.mimeType};base64,${result.imageData}`);
             $('#nig_preview_container').show();
-            addToGallery(result.imageData, lastMsg.text, null);
+            await addToGallery(result.imageData, lastMsg.text, null);
         }
     } catch (error) {
         console.error(`[${extensionName}] Error:`, error);
@@ -73,7 +72,7 @@ export async function slashCommandHandler(args, prompt) {
         if (result) {
             $('#nig_preview_image').attr('src', `data:${result.mimeType};base64,${result.imageData}`);
             $('#nig_preview_container').show();
-            addToGallery(result.imageData, trimmedPrompt, null);
+            await addToGallery(result.imageData, trimmedPrompt, null);
             return `data:${result.mimeType};base64,${result.imageData}`;
         }
     } catch (error) {
@@ -214,8 +213,9 @@ async function generateImageFromPrompt(text, sender = null, messageId = null) {
             if (avatar) references.push(`data:${avatar.mimeType};base64,${avatar.data}`);
         }
     }
-    if (settings.use_previous_image && settings.gallery?.length > 0) {
-        references.push(toImageDataUrl(settings.gallery[0].imageData));
+    if (settings.use_previous_image) {
+        const previous = await getPreviousImage();
+        if (previous) references.push(previous);
     }
 
     return generateImageWithOptions(prompt, references);

@@ -607,7 +607,7 @@ async function generateStudioImage() {
         const dataUrl = `data:${result.mimeType};base64,${result.imageData}`;
         $('#nig_studio_output_image').attr('src', dataUrl);
         $('#nig_studio_output_section').show();
-        addToGallery(result.imageData, userPrompt, null, 'studio');
+        await addToGallery(result.imageData, userPrompt, null, 'studio');
 
         if (result.seed !== undefined) {
             settings.studio_last_seed = result.seed;

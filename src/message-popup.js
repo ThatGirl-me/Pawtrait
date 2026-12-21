@@ -19,12 +19,12 @@ import {
     getUserAvatar,
 } from './characters.js';
 import { showErrorPopup } from './error-popup.js';
-import { addToGallery } from './gallery.js';
+import { addToGallery, getGalleryImageSrc, getPreviousImage } from './gallery.js';
 import { generateImageWithOptions } from './generate.js';
 import { addRuntimeLog } from './logs.js';
 import { summarizeWithAI } from './prompt.js';
 import { extensionName, getSettings } from './settings.js';
-import { cleanText, detectImageType, escapeHtml, toImageDataUrl } from './util.js';
+import { cleanText, detectImageType, escapeHtml } from './util.js';
 
 function injectMessageButton(messageId) {
     const el = $(`.mes[mesid="${messageId}"]`);
@@ -147,7 +147,7 @@ async function showEditGeneratePopup(messageId) {
                             ${settings.gallery?.length > 0 ? `
                             <label class="nig_avatar_option">
                                 <input type="checkbox" id="nig_include_prev" />
-                                <img src="${toImageDataUrl(settings.gallery[0].imageData)}" />
+                                <img src="${escapeHtml(getGalleryImageSrc(settings.gallery[0]))}" />
                                 <span>Previous</span>
                                 </label>
                             ` : ''}
@@ -276,8 +276,9 @@ async function showEditGeneratePopup(messageId) {
             if (popup.find('#nig_include_user').prop('checked') && userAvatar) {
                 imageDataUrls.push(`data:${userAvatar.mimeType};base64,${userAvatar.data}`);
             }
-            if (popup.find('#nig_include_prev').prop('checked') && settings.gallery?.length > 0) {
-                imageDataUrls.push(toImageDataUrl(settings.gallery[0].imageData));
+            if (popup.find('#nig_include_prev').prop('checked')) {
+                const previous = await getPreviousImage();
+                if (previous) imageDataUrls.push(previous);
             }
 
             // Add active character references and descriptions
@@ -338,7 +339,7 @@ async function showEditGeneratePopup(messageId) {
 
                 appendMediaToMessage(message, messageElement, SCROLL_BEHAVIOR.KEEP);
                 await saveChatConditional();
-                addToGallery(result.imageData, finalPrompt, messageId);
+                await addToGallery(result.imageData, finalPrompt, messageId);
 
                 popup.remove();
                 toastr.success('Image generated!', 'Pawtrait');

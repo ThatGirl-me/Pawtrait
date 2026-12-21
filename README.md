@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v1.6.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v1.7.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,14 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v1.6.0
+### 🆕 What’s New — v1.7.0
+
+- **Gallery images are now files** in `user/images/pawtrait-gallery` instead of being stored inside your settings, which keeps settings small and saving fast.
+- Your existing gallery moves over by itself the first time you load this version. An image only leaves your settings once its file is confirmed complete, and an interrupted move carries on next time.
+- Deleting a gallery image, or Clear All, also deletes its file. Images in your chats are separate copies and stay.
+- The gallery still lists the newest 50 images. Files of older ones now stay in the folder.
+
+### Earlier — v1.6.0
 
 - **OpenRouter and NanoGPT now use their newer image APIs.** On OpenRouter this adds many models that never showed up before, such as FLUX, Seedream, Recraft and Qwen.
 - For both, the ratios, sizes and number of reference images come from the provider's own model list instead of guesses. Press **Fetch Models** if a new model is missing.
@@ -170,6 +177,8 @@ Then:
 - Browse all generated images
 - View fullscreen
 - Delete individual or clear all
+- Files are in `user/images/pawtrait-gallery`. SillyTavern's clean-up tool (Data Maid) lists them as unused because it only checks chats, so skip that folder there.
+- Versions before 1.7.0 cannot show these images, but the files stay in the folder.
 
 
 ---
@@ -265,6 +274,7 @@ For storytellers, dreamers, and soft girls with messy imaginations 🐾✨
 There is no build step. `index.js` starts the extension, and the rest is in `src/`:
 
 - `src/catalog.js`: reads what each OpenRouter and NanoGPT model accepts from their model lists.
+- `src/gallery.js`: the gallery and its files.
 - `src/providers/`: one file per provider. `index.js` there explains how to add one.
 - `src/image-request.js`: builds the request that every provider receives.
 - `src/host.js`: everything imported from SillyTavern or SillyBunny.

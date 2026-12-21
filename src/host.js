@@ -11,6 +11,7 @@ export {
     saveChatConditional,
     user_avatar,
     getUserAvatar as getAvatarPath,
+    getRequestHeaders,
     name1,
     characters,
 } from '../../../../../script.js';

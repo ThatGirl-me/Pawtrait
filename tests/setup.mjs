@@ -6,6 +6,8 @@ export const extension_settings = { pawtrait: { provider: 'custom' } };
 export const getBase64Async = async blob =>
     'data:' + blob.type + ';base64,' + Buffer.from(await blob.arrayBuffer()).toString('base64');
 export const saveSettingsDebounced = () => {};
+export const getRequestHeaders = () => ({});
+export const saveBase64AsFile = (...args) => globalThis.saveFile(...args);
 `;
 
 registerHooks({
@@ -17,6 +19,8 @@ registerHooks({
 });
 
 globalThis.warnings = [];
-globalThis.toastr = { warning: message => globalThis.warnings.push(message) };
+globalThis.toastr = { warning: message => globalThis.warnings.push(message), success: () => {}, info: () => {} };
 globalThis.window = { location: { origin: 'http://localhost' } };
-globalThis.$ = () => ({ length: 0, val: () => undefined }); // No page, so the Logs tab has nothing to draw on.
+const nothing = { length: 0, val: () => undefined };
+for (const name of ['empty', 'show', 'hide', 'append', 'find', 'on']) nothing[name] = () => nothing;
+globalThis.$ = () => nothing; // No page, so the Logs tab has nothing to draw on.
