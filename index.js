@@ -1,9 +1,8 @@
 /**
  * Pawtrait 🐾
  * Multi-provider image generation with avatar references and character context
- * Supports NanoGPT, OpenRouter, LinkAPI.ai, Pollinations.ai, and Custom endpoints
+ * Supports NanoGPT, OpenRouter, LinkAPI.ai, NovelAI, Pollinations.ai, and Custom endpoints
  * Author: ThatGirl-me
- * Version 1.0.3
  */
 
 import {
@@ -26,6 +25,7 @@ import { MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../
 import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../../slash-commands/SlashCommand.js';
 import { ARGUMENT_TYPE, SlashCommandArgument } from '../../../slash-commands/SlashCommandArgument.js';
+import { NOVELAI_MODELS, buildNovelAIRequest, isNovelAIV5, sendNovelAIRequest } from './novelai.js';
 
 const extensionName = 'pawtrait';
 
@@ -41,17 +41,9 @@ const MODELS_WITH_IMAGE_INPUT = [
     'gemini-2.5-flash-preview-native-image',
 ];
 
-// Subscription models (no image input support)
-const SUBSCRIPTION_MODELS = [
-    'hidream',
-    'chroma',
-    'z-image-turbo',
-    'qwen-image',
-];
-
 const defaultSettings = {
     // API Settings
-    provider: 'nano-gpt', // 'nano-gpt' | 'openrouter' | 'linkapi' | 'pollinations' | 'custom'
+    provider: 'nano-gpt', // 'nano-gpt' | 'openrouter' | 'linkapi' | 'novelai' | 'pollinations' | 'custom'
     api_endpoint: 'https://nano-gpt.com/v1/images/generations',
     custom_api_endpoint: '',
     api_key: '',  // Legacy - kept for backwards compatibility
@@ -62,12 +54,12 @@ const defaultSettings = {
         'nano-gpt': '',
         'openrouter': '',
         'linkapi': '',
+        'novelai': '',
         'pollinations': '',  // Required for Pollinations
         'custom': '',
     },
 
     // Summarizer Settings
-    use_summarizer: false,
     auto_summarize: false,
     summarizer_model: 'deepseek-chat-cheaper',
     summarizer_system_prompt_template: `You are an image prompt generator for AI art.
@@ -340,9 +332,9 @@ function showErrorPopup(title, message) {
             <div class="nig_error_popup">
                 <div class="nig_error_header">
                     <i class="fa-solid fa-triangle-exclamation"></i>
-                    <span>${title}</span>
+                    <span>${escapeHtml(title)}</span>
                 </div>
-                <div class="nig_error_body">${message}</div>
+                <div class="nig_error_body">${escapeHtml(message)}</div>
                 <div class="nig_error_footer">
                     <div class="menu_button nig_error_close">Close</div>
                 </div>
@@ -472,6 +464,22 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+/** Compares values directly, so names with quotes cannot break a selector. */
+function hasOption(select, value) {
+    return select.find('option').toArray().some(option => option.value === String(value));
+}
+
+/** Providers often mislabel image types, so read the type from the data itself. */
+function detectImageType(base64) {
+    if (base64.startsWith('/9j/')) return { mimeType: 'image/jpeg', extension: 'jpg' };
+    if (base64.startsWith('UklGR')) return { mimeType: 'image/webp', extension: 'webp' };
+    return { mimeType: 'image/png', extension: 'png' };
+}
+
+function toImageDataUrl(base64) {
+    return `data:${detectImageType(base64).mimeType};base64,${base64}`;
 }
 
 function formatRuntimeLogDetails(details) {
@@ -659,6 +667,7 @@ async function loadSettings() {
     } else {
         $('#nig_endpoint_field').hide();
     }
+    $('#nig_novelai_key_hint').toggle(s.provider === 'novelai');
 
     // Auto-fetch models if API key is set or provider doesn't require one
     const providerConfig = getProviderConfig(s);
@@ -853,19 +862,19 @@ function updateSummarizerDropdown(models, mode = summarizerModelListMode) {
         for (const m of finalFallback) {
             const modelId = getSummarizerModelId(m);
             const displayName = getSummarizerModelDisplayName(m);
-            if (modelId) select.append(`<option value="${modelId}">${displayName}</option>`);
+            if (modelId) select.append(`<option value="${escapeHtml(modelId)}">${escapeHtml(displayName)}</option>`);
         }
     } else {
         for (const m of visible) {
             const modelId = getSummarizerModelId(m);
             const displayName = getSummarizerModelDisplayName(m);
-            if (modelId) select.append(`<option value="${modelId}">${displayName}</option>`);
+            if (modelId) select.append(`<option value="${escapeHtml(modelId)}">${escapeHtml(displayName)}</option>`);
         }
     }
 
-    if (savedValue && select.find(`option[value="${savedValue}"]`).length) {
+    if (savedValue && hasOption(select, savedValue)) {
         select.val(savedValue);
-    } else if (previousValue && select.find(`option[value="${previousValue}"]`).length) {
+    } else if (previousValue && hasOption(select, previousValue)) {
         select.val(previousValue);
         settings.summarizer_model = previousValue;
         saveSettingsDebounced();
@@ -881,7 +890,7 @@ async function fetchSummarizerModelsFromAPI(silent = false) {
     const settings = extension_settings[extensionName];
     const providerConfig = getProviderConfig(settings);
     // For summarizer, prefer the test URL (standard /v1/models) which has chat models
-    const modelsUrl = providerConfig.modelsTestUrl || providerConfig.modelsUrl || settings.api_endpoint;
+    const modelsUrl = providerConfig.chatModelsUrl || providerConfig.modelsTestUrl || providerConfig.modelsUrl || settings.api_endpoint;
     addRuntimeLog('info', 'Fetching summarizer models', {
         provider: providerConfig.id,
         modelsUrl,
@@ -1028,13 +1037,13 @@ function populateCharacterDropdown() {
         const sorted = [...charList].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         for (const char of sorted) {
             if (char.name) {
-                select.append(`<option value="${char.name}">${char.name}</option>`);
+                select.append(`<option value="${escapeHtml(char.name)}">${escapeHtml(char.name)}</option>`);
             }
         }
     }
 
     // Try to restore previous selection, or select current character if in chat
-    if (previousValue && select.find(`option[value="${previousValue}"]`).length) {
+    if (previousValue && hasOption(select, previousValue)) {
         select.val(previousValue);
         loadCharacterDescription(previousValue);
     } else if (context.characterId !== undefined && charList[context.characterId]) {
@@ -1062,11 +1071,11 @@ function populateActiveCharacterDropdown() {
         for (const char of sorted) {
             if (!char?.name) continue;
             if (activeNames.has(char.name)) continue;
-            select.append(`<option value="${char.name}">${char.name}</option>`);
+            select.append(`<option value="${escapeHtml(char.name)}">${escapeHtml(char.name)}</option>`);
         }
     }
 
-    if (previousValue && select.find(`option[value="${previousValue}"]`).length) {
+    if (previousValue && hasOption(select, previousValue)) {
         select.val(previousValue);
     }
 }
@@ -1117,11 +1126,11 @@ function updateActiveCharactersList() {
         const status = exists ? '' : ' <small class="nig_hint">(missing)</small>';
 
         container.append(`
-            <div class="nig_saved_item" data-name="${name}">
-                <span class="nig_saved_name">${name}${status}</span>
-                <span class="nig_saved_desc">${shortDesc}</span>
+            <div class="nig_saved_item" data-name="${escapeHtml(name)}">
+                <span class="nig_saved_name">${escapeHtml(name)}${status}</span>
+                <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-trash nig_remove_active_char" data-name="${name}" title="Remove"></i>
+                    <i class="fa-solid fa-trash nig_remove_active_char" data-name="${escapeHtml(name)}" title="Remove"></i>
                 </div>
             </div>
         `);
@@ -1147,11 +1156,11 @@ function populateStudioCharacterDropdown() {
         for (const char of sorted) {
             if (!char?.name) continue;
             if (selectedNames.has(char.name)) continue;
-            select.append(`<option value="${char.name}">${char.name}</option>`);
+            select.append(`<option value="${escapeHtml(char.name)}">${escapeHtml(char.name)}</option>`);
         }
     }
 
-    if (previousValue && select.find(`option[value="${previousValue}"]`).length) {
+    if (previousValue && hasOption(select, previousValue)) {
         select.val(previousValue);
     }
 }
@@ -1201,11 +1210,11 @@ function updateStudioCharactersList() {
         const status = exists ? '' : ' <small class="nig_hint">(missing)</small>';
 
         container.append(`
-            <div class="nig_saved_item" data-name="${name}">
-                <span class="nig_saved_name">${name}${status}</span>
-                <span class="nig_saved_desc">${shortDesc}</span>
+            <div class="nig_saved_item" data-name="${escapeHtml(name)}">
+                <span class="nig_saved_name">${escapeHtml(name)}${status}</span>
+                <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-trash nig_remove_studio_char" data-name="${name}" title="Remove"></i>
+                    <i class="fa-solid fa-trash nig_remove_studio_char" data-name="${escapeHtml(name)}" title="Remove"></i>
                 </div>
             </div>
         `);
@@ -1230,7 +1239,7 @@ function renderStudioArtistsList() {
     }
 
     for (const artist of artists) {
-        container.append(`<span class="nig_artist_chip"><span>${artist}</span><i class="fa-solid fa-xmark nig_remove_artist" data-artist="${artist}" title="Remove"></i></span>`);
+        container.append(`<span class="nig_artist_chip"><span>${escapeHtml(artist)}</span><i class="fa-solid fa-xmark nig_remove_artist" data-artist="${escapeHtml(artist)}" title="Remove"></i></span>`);
     }
 }
 
@@ -1262,10 +1271,10 @@ function populateStudioPersonaDropdown() {
     const sorted = Object.keys(personas).sort((a, b) =>
         (personas[a] || a).localeCompare(personas[b] || b));
     for (const key of sorted) {
-        select.append(`<option value="${key}">${personas[key] || key}</option>`);
+        select.append(`<option value="${escapeHtml(key)}">${escapeHtml(personas[key] || key)}</option>`);
     }
     const saved = extension_settings[extensionName].studio_selected_persona;
-    if (saved && select.find(`option[value="${saved}"]`).length) {
+    if (saved && hasOption(select, saved)) {
         select.val(saved);
     }
 }
@@ -1367,12 +1376,12 @@ function updateSavedCharactersList() {
         const desc = settings.char_descriptions[name];
         const shortDesc = desc.length > 50 ? desc.substring(0, 50) + '...' : desc;
         container.append(`
-            <div class="nig_saved_item" data-name="${name}">
-                <span class="nig_saved_name">${name}</span>
-                <span class="nig_saved_desc">${shortDesc}</span>
+            <div class="nig_saved_item" data-name="${escapeHtml(name)}">
+                <span class="nig_saved_name">${escapeHtml(name)}</span>
+                <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-pen nig_edit_char_desc" data-name="${name}" title="Edit"></i>
-                    <i class="fa-solid fa-trash nig_delete_char_desc" data-name="${name}" title="Delete"></i>
+                    <i class="fa-solid fa-pen nig_edit_char_desc" data-name="${escapeHtml(name)}" title="Edit"></i>
+                    <i class="fa-solid fa-trash nig_delete_char_desc" data-name="${escapeHtml(name)}" title="Delete"></i>
                 </div>
             </div>
         `);
@@ -1403,12 +1412,12 @@ function populatePersonaDropdown() {
 
         for (const key of sorted) {
             const name = personas[key] || key;
-            select.append(`<option value="${key}">${name}</option>`);
+            select.append(`<option value="${escapeHtml(key)}">${escapeHtml(name)}</option>`);
         }
     }
 
     // Restore previous selection if still available
-    if (previousValue && select.find(`option[value="${previousValue}"]`).length) {
+    if (previousValue && hasOption(select, previousValue)) {
         select.val(previousValue);
     }
 }
@@ -1515,12 +1524,12 @@ function updateSavedPersonasList() {
         const name = power_user.personas?.[key] || key;
         const shortDesc = desc.length > 50 ? desc.substring(0, 50) + '...' : desc;
         container.append(`
-            <div class="nig_saved_item" data-key="${key}">
-                <span class="nig_saved_name">${name}</span>
-                <span class="nig_saved_desc">${shortDesc}</span>
+            <div class="nig_saved_item" data-key="${escapeHtml(key)}">
+                <span class="nig_saved_name">${escapeHtml(name)}</span>
+                <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-pen nig_edit_persona_desc" data-key="${key}" title="Edit"></i>
-                    <i class="fa-solid fa-trash nig_delete_persona_desc" data-key="${key}" title="Delete"></i>
+                    <i class="fa-solid fa-pen nig_edit_persona_desc" data-key="${escapeHtml(key)}" title="Edit"></i>
+                    <i class="fa-solid fa-trash nig_delete_persona_desc" data-key="${escapeHtml(key)}" title="Delete"></i>
                 </div>
             </div>
         `);
@@ -1722,6 +1731,10 @@ function inferModelFamily(modelId, modelData = null) {
     return 'generic-image';
 }
 
+function isNaiModel(modelId) {
+    return /nai-diffusion/i.test(modelId || '');
+}
+
 function getStudioEnhanceFormat() {
     const settings = extension_settings[extensionName];
     const modelId = settings.model || '';
@@ -1730,7 +1743,7 @@ function getStudioEnhanceFormat() {
     const family = profile?.family || inferModelFamily(modelId);
 
     // NAI format (must be checked before generic tags)
-    if (/nai-diffusion/i.test(modelId)) return 'nai';
+    if (isNaiModel(modelId)) return 'nai';
 
     // Tag-based formats
     if (family === 'stable-diffusion' || family === 'hidream') return 'tags';
@@ -2169,6 +2182,7 @@ function getModelRuntimeProfile(modelOrId, providerId = null) {
             return 'openrouter-responses';
         }
         if (activeProviderId === 'openrouter') return 'openrouter-chat';
+        if (activeProviderId === 'novelai') return 'novelai';
         if (activeProviderId === 'pollinations') return 'pollinations-url';
         return 'default';
     })();
@@ -2296,7 +2310,8 @@ function getModelAspectRatioOptions(profile) {
 }
 
 function getModelImageSizeOptions(profile) {
-    if (profile?.providerId === 'pollinations') {
+    // These two take exact dimensions, which come from the aspect ratio.
+    if (['pollinations', 'novelai'].includes(profile?.providerId)) {
         return [];
     }
 
@@ -2535,11 +2550,6 @@ function supportsImageInput(modelOrId) {
     return profile.supportsImageInput === true;
 }
 
-function supportsImageSizeControl(modelId, modelData = null) {
-    const profile = getModelRuntimeProfile(modelData || modelId);
-    return profile.supportsTieredImageSize === true;
-}
-
 function updateImageSizeControlVisibility(modelId = null) {
     updateGenerationControlOptions(modelId);
 }
@@ -2547,12 +2557,15 @@ function updateImageSizeControlVisibility(modelId = null) {
 function updateModelInfo() {
     const model = extension_settings[extensionName].model;
     const infoEl = $('#nig_model_info');
+    const isNovelAI = extension_settings[extensionName].provider === 'novelai';
 
     // Check cached models first for accurate capability info
     const modelData = findCachedModelById(model);
     const profile = getModelRuntimeProfile(modelData || model);
 
-    if (profile.supportsImageInput) {
+    if (isNovelAI) {
+        infoEl.html('Reference images are not supported yet.<br><small>More than 28 steps costs Anlas</small>').css('color', '#f0ad4e');
+    } else if (profile.supportsImageInput) {
         const extras = [];
         if (Number.isFinite(profile.maxReferenceImages) && profile.maxReferenceImages > 0) {
             extras.push(`max ${profile.maxReferenceImages} references`);
@@ -2602,6 +2615,18 @@ function getProviderConfig(settings) {
             defaultApiEndpoint: 'https://api.linkapi.ai/v1/images/generations',
             supportsGzipModelsResponse: false,
         };
+    } else if (provider === 'novelai') {
+        return {
+            id: 'novelai',
+            name: 'NovelAI',
+            staticModels: NOVELAI_MODELS,
+            defaultModel: 'nai-diffusion-4-5-full', // V5 has a usage limit even on Opus.
+            modelsTestUrl: 'https://image.novelai.net/user/subscription',
+            chatModelsUrl: 'https://text.novelai.net/oa/v1/models',
+            chatUrl: 'https://text.novelai.net/oa/v1/chat/completions',
+            defaultApiEndpoint: 'https://image.novelai.net/ai/generate-image',
+            supportsGzipModelsResponse: false,
+        };
     } else if (provider === 'pollinations') {
         return {
             id: 'pollinations',
@@ -2629,6 +2654,15 @@ function getProviderConfig(settings) {
 async function fetchModelsFromAPI(silent = false) {
     const settings = extension_settings[extensionName];
     const providerConfig = getProviderConfig(settings);
+
+    if (providerConfig.staticModels) {
+        cachedModels = providerConfig.staticModels;
+        if (!findCachedModelById(settings.model)) settings.model = providerConfig.defaultModel;
+        updateModelDropdown(cachedModels);
+        if (!silent) toastr.success(`Loaded ${cachedModels.length} ${providerConfig.name} models`, 'Pawtrait');
+        return;
+    }
+
     const modelsUrl = providerConfig.modelsUrl || settings.api_endpoint;
     addRuntimeLog('info', 'Fetching image models', {
         provider: providerConfig.id,
@@ -3024,15 +3058,18 @@ function updateModelDropdown(models) {
         return a.name.localeCompare(b.name);
     };
 
-    withImageInput.sort(sortByPrice);
-    withoutImageInput.sort(sortByPrice);
+    // Static lists are already ordered newest first.
+    if (!providerConfig.staticModels) {
+        withImageInput.sort(sortByPrice);
+        withoutImageInput.sort(sortByPrice);
+    }
 
     select.empty();
 
     if (withImageInput.length > 0) {
         const group1 = $('<optgroup label="⭐ Supports Reference Images (by price)"></optgroup>');
         for (const m of withImageInput) {
-            group1.append(`<option value="${m.id}">${m.displayName}</option>`);
+            group1.append(`<option value="${escapeHtml(m.id)}">${escapeHtml(m.displayName)}</option>`);
         }
         select.append(group1);
     }
@@ -3040,16 +3077,16 @@ function updateModelDropdown(models) {
     if (withoutImageInput.length > 0) {
         const group2 = $('<optgroup label="📦 Text-to-Image Only (by price)"></optgroup>');
         for (const m of withoutImageInput) {
-            group2.append(`<option value="${m.id}">${m.displayName}</option>`);
+            group2.append(`<option value="${escapeHtml(m.id)}">${escapeHtml(m.displayName)}</option>`);
         }
         select.append(group2);
     }
 
     // Restore previous selection if still available, or use saved setting
     const savedModel = extension_settings[extensionName].model;
-    if (savedModel && select.find(`option[value="${savedModel}"]`).length) {
+    if (savedModel && hasOption(select, savedModel)) {
         select.val(savedModel);
-    } else if (currentValue && select.find(`option[value="${currentValue}"]`).length) {
+    } else if (currentValue && hasOption(select, currentValue)) {
         select.val(currentValue);
     } else if (select.find('option').length > 0) {
         // Select first available option and save it
@@ -3172,18 +3209,6 @@ function getRecentMessages(depth, fromMessageId = null) {
     return messages;
 }
 
-function getCharacterDescriptions() {
-    const context = getContext();
-    const character = context.characters[context.characterId];
-    return {
-        user_name: name1 || 'User',
-        user_persona: power_user.persona_description || '',
-        char_name: context.name2 || 'Character',
-        char_description: character?.description || '',
-        char_scenario: character?.scenario || '',
-    };
-}
-
 /**
  * Clean text from HTML tags, markdown, and other formatting
  */
@@ -3221,7 +3246,7 @@ function extractVisualContent(text) {
     // Remove dialogue in various quote styles
     cleaned = cleaned
         .replace(/"[^"]*"/g, '') // Double quotes
-        .replace(/"[^"]*"/g, '') // Smart quotes
+        .replace(/“[^”]*”/g, '') // Smart quotes
         .replace(/「[^」]*」/g, '') // Japanese
         .replace(/『[^』]*』/g, '')
         .replace(/«[^»]*»/g, ''); // Guillemets
@@ -3713,7 +3738,7 @@ async function generateImageFromPrompt(prompt, sender = null, messageId = null) 
 
     if (settings.use_previous_image && settings.gallery?.length > 0) {
         console.log(`[${extensionName}] Adding previous image as reference`);
-        imageDataUrls.push(`data:image/png;base64,${settings.gallery[0].imageData}`);
+        imageDataUrls.push(toImageDataUrl(settings.gallery[0].imageData));
     }
 
     // Add images to request (NanoGPT format)
@@ -3749,7 +3774,7 @@ async function generateImageFromPrompt(prompt, sender = null, messageId = null) 
     throw new Error('No image returned from API. Check your settings and try again.');
 }
 
-function getImageSize(aspectRatio, provider = null) {
+function getImageSize(aspectRatio) {
     // Standard sizes that work with most OpenAI-compatible APIs
     const sizes = {
         '1:1': '1024x1024',
@@ -3764,38 +3789,12 @@ function getImageSize(aspectRatio, provider = null) {
 }
 
 /**
- * Check if a model is a Gemini image model (requires special API format)
- */
-function isGeminiImageModel(modelId) {
-    if (!modelId) return false;
-    const id = modelId.toLowerCase();
-    // Gemini image models have patterns like: gemini-*-image*, gemini-*-flash-image, etc.
-    return id.includes('gemini') && id.includes('image');
-}
-
-function isOpenAIImageModel(modelId) {
-    const id = (modelId || '').toString().toLowerCase();
-    return id.startsWith('openai/') && id.includes('image');
-}
-
-/**
  * Convert aspect ratio to Gemini format
  */
 function getGeminiAspectRatio(aspectRatio) {
     // Gemini supports: 1:1, 3:2, 2:3, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9
     const supported = ['1:1', '3:2', '2:3', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
-    if (supported.includes(aspectRatio)) return aspectRatio;
-
-    // Map common ratios to closest Gemini-supported ratio
-    const mapping = {
-        '16:9': '16:9',
-        '9:16': '9:16',
-        '4:3': '4:3',
-        '3:4': '3:4',
-        '3:2': '3:2',
-        '2:3': '2:3',
-    };
-    return mapping[aspectRatio] || '1:1';
+    return supported.includes(aspectRatio) ? aspectRatio : '1:1';
 }
 
 function isGemini3ProImagePreviewModel(modelId) {
@@ -4032,7 +4031,10 @@ async function sendLinkAPIChatImageRequest(settings, requestBody) {
     const endpoint = providerConfig.chatUrl || 'https://api.linkapi.ai/v1/chat/completions';
     const modelProfile = getModelRuntimeProfile(requestBody.model, 'linkapi');
     const aspectRatio = getGeminiAspectRatio(requestBody.aspect_ratio || settings.aspect_ratio || '1:1');
-    const promptText = prependAspectRatioDirective(requestBody.prompt, aspectRatio);
+    // NAI prompts are tags; the size field already sets the ratio.
+    const promptText = isNaiModel(requestBody.model)
+        ? requestBody.prompt
+        : prependAspectRatioDirective(requestBody.prompt, aspectRatio);
     let imageUrls = collectReferenceImageDataUrls(requestBody);
 
     if (Number.isFinite(modelProfile.maxReferenceImages) && modelProfile.maxReferenceImages > 0 && imageUrls.length > modelProfile.maxReferenceImages) {
@@ -4558,7 +4560,7 @@ async function sendPollinationsImageRequest(settings, requestBody) {
     }
 
     // Get dimensions from aspect ratio
-    const dimensions = getPollinationsDimensions(requestBody.aspect_ratio || settings.aspect_ratio || '1:1');
+    const dimensions = getOneMegapixelDimensions(requestBody.aspect_ratio || settings.aspect_ratio || '1:1');
 
     // Build URL with query parameters
     const params = new URLSearchParams();
@@ -4567,7 +4569,6 @@ async function sendPollinationsImageRequest(settings, requestBody) {
     params.set('height', dimensions.height.toString());
     params.set('nologo', 'true');
     params.set('enhance', 'false');
-    params.set('key', apiKey);
 
     // URL-encode the prompt
     const encodedPrompt = encodeURIComponent(prompt);
@@ -4591,7 +4592,7 @@ async function sendPollinationsImageRequest(settings, requestBody) {
                 await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
             }
 
-            const response = await fetch(imageUrl);
+            const response = await fetch(imageUrl, { headers: { 'Authorization': `Bearer ${apiKey}` } });
             addRuntimeLog('debug', 'Pollinations image response status', {
                 model,
                 attempt,
@@ -4648,9 +4649,9 @@ async function sendPollinationsImageRequest(settings, requestBody) {
 }
 
 /**
- * Get dimensions for Pollinations based on aspect ratio
+ * Dimensions of at most one megapixel, in multiples of 64 (NovelAI's normal resolution range)
  */
-function getPollinationsDimensions(aspectRatio) {
+function getOneMegapixelDimensions(aspectRatio) {
     const dimensions = {
         '1:1': { width: 1024, height: 1024 },
         '16:9': { width: 1344, height: 768 },
@@ -4707,6 +4708,15 @@ async function sendImageRequest(settings, requestBody) {
         return sendOpenRouterImageRequest(settings, requestBody);
     }
 
+    if (modelProfile.transport === 'novelai') {
+        if (collectReferenceImageDataUrls(requestBody).length > 0) {
+            toastr.warning('Reference images are not supported for NovelAI yet, so they were left out.', 'Pawtrait');
+        }
+        const body = buildNovelAIRequest(requestBody, getOneMegapixelDimensions(requestBody.aspect_ratio));
+        addRuntimeLog('debug', 'Sending NovelAI image request', { body });
+        return sendNovelAIRequest(body, getCurrentApiKey());
+    }
+
     if (modelProfile.transport === 'pollinations-url') {
         console.log(`[${extensionName}] Using Pollinations URL-based API for image generation`);
         return sendPollinationsImageRequest(settings, requestBody);
@@ -4717,12 +4727,6 @@ async function sendImageRequest(settings, requestBody) {
 
     // Build provider-specific request body
     let finalRequestBody = { ...requestBody };
-
-    // LinkAPI.ai uses standard OpenAI format - remove NanoGPT-specific fields
-    if (providerConfig.id === 'linkapi') {
-        delete finalRequestBody.imageDataUrl;
-        delete finalRequestBody.imageDataUrls;
-    }
 
     // Custom gateways often expect aspect_ratio in addition to size for image models.
     if (providerConfig.id === 'custom') {
@@ -4746,13 +4750,6 @@ async function sendImageRequest(settings, requestBody) {
     };
     if (getCurrentApiKey()) headers['Authorization'] = `Bearer ${getCurrentApiKey()}`;
 
-    // Optional OpenRouter attribution headers
-    if (providerConfig.id === 'openrouter') {
-        try {
-            headers['HTTP-Referer'] = window?.location?.origin || '';
-            headers['X-Title'] = document?.title || '';
-        } catch (e) {}
-    }
     addRuntimeLog('debug', 'Sending generic provider image request', {
         provider: providerConfig.id,
         endpoint,
@@ -4789,7 +4786,7 @@ async function sendImageRequest(settings, requestBody) {
         return { response, text, json };
     };
 
-    const shouldRetryWithAlternateReferenceField = (status, errorText, body) => {
+    const shouldRetryWithAlternateReferenceField = (status, body) => {
         if (![400, 422].includes(Number(status))) return false;
         if (!body || typeof body !== 'object') return false;
 
@@ -4800,12 +4797,7 @@ async function sendImageRequest(settings, requestBody) {
             && body.imageDataUrls[0].trim();
         if (!hasSingleUrl && !hasSingleUrlsArray) return false;
 
-        // Some gateways only accept one of these field shapes; retry by swapping it.
-        // We retry on generic 400/422 as well because some providers return only "Bad Request".
-        const needle = String(errorText || '').toLowerCase();
-        if (needle.includes('imagedataurl') || needle.includes('imagedataurls')) return true;
-        if (needle.includes('unknown') && needle.includes('field')) return true;
-        if (needle.includes('unexpected') && needle.includes('field')) return true;
+        // Some gateways only accept one of these field shapes, and many just say "Bad Request".
         return true;
     };
 
@@ -4837,7 +4829,7 @@ async function sendImageRequest(settings, requestBody) {
         console.error(`[${extensionName}] Provider API Error:`, attempt.response.status, attempt.text);
 
         const altBody = buildAlternateSingleReferenceBody(finalRequestBody);
-        if (altBody && shouldRetryWithAlternateReferenceField(attempt.response.status, attempt.text, finalRequestBody)) {
+        if (altBody && shouldRetryWithAlternateReferenceField(attempt.response.status, finalRequestBody)) {
             addRuntimeLog('warn', 'Retrying image request with alternate reference image field', {
                 provider: providerConfig.id,
                 endpoint,
@@ -5043,8 +5035,8 @@ function renderGallery() {
             ? '<span class="nig_gallery_badge" title="Studio">&#127912;</span>'
             : '';
         const galleryItem = $(`
-            <div class="nig_gallery_item" data-index="${i}" title="${item.prompt}">
-                <img src="data:image/png;base64,${item.imageData}" />
+            <div class="nig_gallery_item" data-index="${i}" title="${escapeHtml(item.prompt)}">
+                <img src="${toImageDataUrl(item.imageData)}" />
                 ${sourceBadge}
                 <div class="nig_gallery_item_overlay">
                     <i class="fa-solid fa-eye nig_gallery_view" data-index="${i}" title="View"></i>
@@ -5171,6 +5163,10 @@ async function enhanceStudioPrompt() {
                 userContent += '\n\nOutput mode: CONCISE — Focus on the 10-15 most visually distinctive traits per character. Keep the total prompt under ~350 T5 tokens.';
             } else {
                 userContent += '\n\nOutput mode: DETAILED — Include every UNIQUE character trait. However, express each trait only ONCE using the most precise tag or short phrase. Do not create redundant tags. Stay within ~480 T5 tokens total.';
+            }
+
+            if (isNovelAIV5(settings.model)) {
+                userContent += '\n\nTarget model: NovelAI Diffusion V5. The V4.5 format rules apply, with these changes: natural language is understood better, so prefer clear sentences for poses, interactions and layout; the base prompt has room for about 700 tokens; end the base prompt with "very aesthetic, masterpiece, no text".';
             }
 
             const naiArtistStr = formatStudioArtistTags();
@@ -5460,6 +5456,7 @@ async function generateStudioImage() {
         const maxLen = settings.studio_max_prompt_length || 1000;
         if (finalPrompt.length > maxLen) {
             finalPrompt = finalPrompt.substring(0, maxLen - 3) + '...';
+            toastr.warning(`Prompt was cut to ${maxLen} characters. Raise Max Prompt Length to send all of it.`, 'Pawtrait Studio');
         }
 
         // Build request body
@@ -5487,6 +5484,9 @@ async function generateStudioImage() {
         const negativePrompt = $('#nig_studio_negative_prompt').val()?.trim();
         if (negativePrompt && modelProfile.supportsNegativePrompt) {
             requestBody.negative_prompt = negativePrompt;
+        } else if (modelProfile.transport === 'novelai') {
+            // An empty field here is a choice, so do not fall back to the default negative prompt.
+            requestBody.negative_prompt = '';
         }
 
         // Advanced params
@@ -5560,67 +5560,6 @@ async function generateStudioImage() {
         return null;
     } finally {
         btn.removeClass('nig_btn_disabled').find('i').removeClass('fa-spinner fa-spin').addClass('fa-paintbrush');
-    }
-}
-
-async function nigMessageButton($icon) {
-    if ($icon.hasClass('nig_busy')) return;
-
-    const context = getContext();
-    const messageElement = $icon.closest('.mes');
-    const messageId = Number(messageElement.attr('mesid'));
-    console.log(`[${extensionName}] Quick generate clicked, mesid:`, messageId);
-
-    const message = context.chat[messageId];
-    console.log(`[${extensionName}] Message content (first 100 chars):`, message?.mes?.substring(0, 100));
-
-    if (!message?.mes) {
-        toastr.warning('No message content.', 'Pawtrait');
-        return;
-    }
-    addRuntimeLog('info', 'Message button generate requested', {
-        messageId,
-        isUser: !!message.is_user,
-        messageLength: String(message.mes || '').length,
-        messagePreview: String(message.mes || '').substring(0, 1000),
-    });
-
-    $icon.addClass('nig_busy').removeClass('fa-palette').addClass('fa-spinner fa-spin');
-
-    try {
-        const sender = message.is_user ? (name1 || 'User') : (context.name2 || 'Character');
-        const result = await generateImageFromPrompt(message.mes, sender, messageId);
-
-        if (result) {
-            const filePath = await saveBase64AsFile(result.imageData, extensionName, `nig_${Date.now()}`, 'png');
-
-            if (!message.extra) message.extra = {};
-            if (!Array.isArray(message.extra.media)) message.extra.media = [];
-            if (!message.extra.media_display) message.extra.media_display = MEDIA_DISPLAY.GALLERY;
-
-            message.extra.media.push({
-                url: filePath,
-                type: MEDIA_TYPE.IMAGE,
-                title: message.mes.substring(0, 100),
-                source: MEDIA_SOURCE.GENERATED,
-                skipPrompt: true,
-            });
-            message.extra.media_index = message.extra.media.length - 1;
-            message.extra.inline_image = true;
-
-            appendMediaToMessage(message, messageElement, SCROLL_BEHAVIOR.KEEP);
-            await saveChatConditional();
-            addToGallery(result.imageData, message.mes, messageId);
-        }
-    } catch (error) {
-        console.error(`[${extensionName}] Error:`, error);
-        addRuntimeLog('error', 'Message button generate failed', {
-            messageId,
-            error,
-        });
-        showErrorPopup('Generation Failed', error.message);
-    } finally {
-        $icon.removeClass('nig_busy fa-spinner fa-spin').addClass('fa-palette');
     }
 }
 
@@ -5740,8 +5679,8 @@ function viewGalleryImage(index) {
                     <span>${new Date(item.timestamp).toLocaleString()}</span>
                     <i class="fa-solid fa-xmark nig_popup_close"></i>
                 </div>
-                <img src="data:image/png;base64,${item.imageData}" />
-                <div class="nig_popup_prompt">${item.prompt}</div>
+                <img src="${toImageDataUrl(item.imageData)}" />
+                <div class="nig_popup_prompt">${escapeHtml(item.prompt)}</div>
             </div>
         </div>
     `);
@@ -5856,9 +5795,9 @@ async function showEditGeneratePopup(messageId) {
     const hasAnyReferenceOption = !!charAvatar || !!userAvatar || activeCharacterRefs.length > 0 || settings.gallery?.length > 0;
     const activeReferenceOptionsHtml = activeCharacterRefs.map(ref => `
         <label class="nig_avatar_option nig_active_avatar_option">
-            <input type="checkbox" class="nig_include_active_char" data-char-name="${ref.name}" />
+            <input type="checkbox" class="nig_include_active_char" data-char-name="${escapeHtml(ref.name)}" />
             ${ref.avatar ? `<img src="data:${ref.avatar.mimeType};base64,${ref.avatar.data}" />` : '<div class="nig_avatar_placeholder"><i class="fa-solid fa-user"></i></div>'}
-            <span>${ref.name}</span>
+            <span>${escapeHtml(ref.name)}</span>
         </label>
     `).join('');
 
@@ -5872,7 +5811,7 @@ async function showEditGeneratePopup(messageId) {
                 <div class="nig_edit_body">
                     <div class="nig_edit_section">
                         <label>Prompt</label>
-                        <textarea id="nig_edit_prompt" class="text_pole" rows="8">${initialPrompt}</textarea>
+                        <textarea id="nig_edit_prompt" class="text_pole" rows="8">${escapeHtml(initialPrompt)}</textarea>
                         <div class="nig_edit_prompt_actions">
                             <small class="nig_hint">Characters: <span id="nig_edit_char_count">${initialPrompt.length}</span></small>
                             <div class="nig_edit_buttons">
@@ -5891,23 +5830,23 @@ async function showEditGeneratePopup(messageId) {
                         <div class="nig_avatar_options">
                             ${charAvatar ? `
                             <label class="nig_avatar_option">
-                                <input type="checkbox" id="nig_include_char" checked />
+                                <input type="checkbox" id="nig_include_char" ${settings.provider === 'novelai' ? '' : 'checked'} />
                                 <img src="data:${charAvatar.mimeType};base64,${charAvatar.data}" />
-                                <span>${charName}</span>
+                                <span>${escapeHtml(charName)}</span>
                             </label>
                             ` : ''}
                             ${userAvatar ? `
                             <label class="nig_avatar_option">
                                 <input type="checkbox" id="nig_include_user" />
                                 <img src="data:${userAvatar.mimeType};base64,${userAvatar.data}" />
-                                <span>${userName}</span>
+                                <span>${escapeHtml(userName)}</span>
                             </label>
                             ` : ''}
                             ${activeReferenceOptionsHtml}
                             ${settings.gallery?.length > 0 ? `
                             <label class="nig_avatar_option">
                                 <input type="checkbox" id="nig_include_prev" />
-                                <img src="data:image/png;base64,${settings.gallery[0].imageData}" />
+                                <img src="${toImageDataUrl(settings.gallery[0].imageData)}" />
                                 <span>Previous</span>
                                 </label>
                             ` : ''}
@@ -5918,7 +5857,7 @@ async function showEditGeneratePopup(messageId) {
                     </div>
 
                     <div class="nig_edit_section">
-                        <label>Model: <strong>${settings.model}</strong></label>
+                        <label>Model: <strong>${escapeHtml(settings.model)}</strong></label>
                     </div>
                 </div>
                 <div class="nig_edit_footer">
@@ -6037,7 +5976,7 @@ async function showEditGeneratePopup(messageId) {
                 imageDataUrls.push(`data:${userAvatar.mimeType};base64,${userAvatar.data}`);
             }
             if (popup.find('#nig_include_prev').prop('checked') && settings.gallery?.length > 0) {
-                imageDataUrls.push(`data:image/png;base64,${settings.gallery[0].imageData}`);
+                imageDataUrls.push(toImageDataUrl(settings.gallery[0].imageData));
             }
 
             // Add active character references and descriptions
@@ -6080,7 +6019,7 @@ async function showEditGeneratePopup(messageId) {
             if (result) {
                 // Save to message
                 const messageElement = $(`.mes[mesid="${messageId}"]`);
-                const filePath = await saveBase64AsFile(result.imageData, extensionName, `nig_${Date.now()}`, 'png');
+                const filePath = await saveBase64AsFile(result.imageData, extensionName, `nig_${Date.now()}`, detectImageType(result.imageData).extension);
 
                 if (!message.extra) message.extra = {};
                 if (!Array.isArray(message.extra.media)) message.extra.media = [];
@@ -6341,6 +6280,7 @@ jQuery(async () => {
         } else {
             $('#nig_endpoint_field').hide();
         }
+        $('#nig_novelai_key_hint').toggle(v === 'novelai');
 
         // Set the correct API endpoint for the selected provider
         if (v === 'nano-gpt') {
@@ -6349,6 +6289,8 @@ jQuery(async () => {
             extension_settings[extensionName].api_endpoint = 'https://openrouter.ai/api/v1/chat/completions';
         } else if (v === 'linkapi') {
             extension_settings[extensionName].api_endpoint = 'https://api.linkapi.ai/v1/images/generations';
+        } else if (v === 'novelai') {
+            extension_settings[extensionName].api_endpoint = 'https://image.novelai.net/ai/generate-image';
         } else if (v === 'pollinations') {
             extension_settings[extensionName].api_endpoint = 'https://gen.pollinations.ai/image/';
         } else if (v === 'custom') {
@@ -6440,7 +6382,7 @@ jQuery(async () => {
         toastr.info('Summarizer prompt reset.', 'Pawtrait');
     });
 
-    $('#nig_fetch_models_btn').on('click', fetchModelsFromAPI);
+    $('#nig_fetch_models_btn').on('click', () => fetchModelsFromAPI(false));
     $('#nig_fetch_summarizer_models_btn').on('click', function() { fetchSummarizerModelsFromAPI(false); });
     $('#nig_toggle_summarizer_models_btn').on('click', async function() {
         summarizerModelListMode = summarizerModelListMode === 'all' ? 'recommended' : 'all';
@@ -6724,6 +6666,8 @@ jQuery(async () => {
 
     $('#nig_studio_prompt').on('input', function() {
         $('#nig_studio_char_count').text($(this).val().length);
+        extension_settings[extensionName].studio_prompt = $(this).val();
+        saveSettingsDebounced();
     });
 
     $('#nig_studio_include_descriptions').on('change', function() {
@@ -6934,7 +6878,8 @@ jQuery(async () => {
     });
 
     // Events
-    eventSource.on(event_types.MESSAGE_RENDERED, injectMessageButton);
+    eventSource.on(event_types.USER_MESSAGE_RENDERED, () => setTimeout(injectAllMessageButtons, 100));
+    eventSource.on(event_types.MORE_MESSAGES_LOADED, injectAllMessageButtons);
     eventSource.on(event_types.CHAT_CHANGED, () => {
         setTimeout(injectAllMessageButtons, 100);
         setTimeout(populateCharacterDropdown, 200);

@@ -978,26 +978,6 @@
     padding: 4px 10px;
 }
 
-/* Preview Text Box */
-.nig_preview_text {
-    background: rgba(0,0,0,0.2);
-    padding: 10px;
-    border-radius: 6px;
-    font-size: 0.85em;
-    color: var(--SmartThemeQuoteColor);
-    max-height: 100px;
-    overflow-y: auto;
-    margin-bottom: 8px;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-.nig_preview_text small {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--SmartThemeBodyColor);
-}
-
 #nig_char_card_preview {
     margin-top: 10px;
     border-left: 3px solid var(--SmartThemeQuoteColor);

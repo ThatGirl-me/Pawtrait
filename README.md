@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v1.0.3-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v1.4.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,15 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v1.0.3
+### 🆕 What’s New — v1.4.0
+
+- **NovelAI, directly:** V5, V4.5, V4 and V3 models, with separate character prompts, negative prompt, steps, guidance, sampler and seed. See [NovelAI](#-novelai) below.
+- **Security fix:** prompts and names can no longer run code in the gallery or popups.
+- The 🐾 button now also appears on your own messages and on older messages you load.
+- Studio prompts are kept after a reload, and Fetch Models says whether it worked.
+- Images are saved with the right file type, and the Pollinations key is no longer part of the web address.
+
+### Earlier — v1.0.3
 
 Pawtrait v1.0.3 brings more control, more clarity, and more prompt magic ✨
 
@@ -82,6 +90,7 @@ Providers supported:
 - NanoGPT
 - OpenRouter
 - LinkAPI.ai
+- NovelAI
 - Pollinations.ai
 - Custom OpenAI-compatible endpoints
 
@@ -96,7 +105,7 @@ Providers supported:
 3. Click Install Extension
 4. Paste:
 
-https://github.com/ThatGirl-me/Pawtrait
+https://github.com/Cheesedozer/Pawtrait-API-Endpoint-fix
 
 5. Reload
 
@@ -170,9 +179,22 @@ Perfect for:
 
 ---
 
+### 🎨 NovelAI
+
+1. In NovelAI, open **User Settings → Account** and get a **Persistent API Token**.
+2. In Pawtrait, choose **NovelAI** as the provider, paste the token and click **Fetch Models**.
+
+- Write `scene | girl, red hair | boy, blue coat` to give each character their own prompt (V4 and newer; up to 6 characters, or 22 on V5).
+- Every size Pawtrait offers is one megapixel or less. More than 28 steps costs Anlas, and V5 also has a usage limit on Opus.
+- Outside Studio there is no negative prompt box, so a short standard one is used.
+- Reference images are not supported yet.
+- Summarize and Enhance use NovelAI’s own text models with the same token.
+
+---
+
 ### 🔐 Privacy
 
-- API keys stay local to SillyTavern’s settings
+- API keys are saved as plain text in your SillyTavern settings file, so don’t share that file
 - Requests go only to your selected provider
 - Just paws & pixels 🐾
 
