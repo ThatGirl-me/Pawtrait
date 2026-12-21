@@ -11,6 +11,9 @@ export const ASPECT_RATIO_LABELS = {
     '4:5': '4:5 Portrait',
     '5:4': '5:4 Landscape',
     '21:9': '21:9 Cinematic',
+    '9:21': '9:21 Tall',
+    '2:1': '2:1 Wide',
+    '1:2': '1:2 Tall',
 };
 
 export const DEFAULT_ASPECT_RATIO_OPTIONS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'];
@@ -33,6 +36,17 @@ function gcd(a, b) {
     return x || 1;
 }
 
+// Ratios that are not written in their lowest terms.
+const CONVENTIONAL_RATIOS = {
+    '7:3': '21:9',
+    '3:7': '9:21',
+    '8:5': '16:10',
+    '5:8': '10:16',
+    '47:20': '2.35:1',
+    '13:6': '19.5:9',
+    '6:13': '9:19.5',
+};
+
 function normalizeRatioPair(widthRaw, heightRaw) {
     const width = Number(widthRaw);
     const height = Number(heightRaw);
@@ -48,7 +62,8 @@ function normalizeRatioPair(widthRaw, heightRaw) {
     if (!Number.isFinite(widthInt) || !Number.isFinite(heightInt) || widthInt <= 0 || heightInt <= 0) return '';
 
     const d = gcd(widthInt, heightInt);
-    return `${Math.round(widthInt / d)}:${Math.round(heightInt / d)}`;
+    const ratio = `${Math.round(widthInt / d)}:${Math.round(heightInt / d)}`;
+    return CONVENTIONAL_RATIOS[ratio] || ratio;
 }
 
 export function normalizeDimensionToken(token) {

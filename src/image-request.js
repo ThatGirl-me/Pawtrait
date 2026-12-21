@@ -46,7 +46,7 @@ export function buildImageRequest({ prompt, aspectRatio, imageSize, references =
         response_format: 'b64_json',
     };
 
-    if (isTierImageSizeValue(sizeOption)) request.image_size = sizeOption;
+    if (sizeOption && (profile.catalog || isTierImageSizeValue(sizeOption))) request.image_size = sizeOption;
 
     if (references.length === 1) {
         request.imageDataUrl = references[0];

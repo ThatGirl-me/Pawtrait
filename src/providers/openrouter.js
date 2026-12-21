@@ -1,98 +1,43 @@
-import { toGeminiAspectRatio } from '../image-options.js';
-import { addRuntimeLog } from '../logs.js';
-import { isGeminiTieredImageModel } from '../model-profile.js';
-import {
-    addAspectRatioDirective,
-    buildChatImageBody,
-    extractImage,
-    getLimitedReferences,
-    getReferences,
-    postJson,
-} from './request.js';
+import { describeOpenRouterModel, getSizeFields } from '../catalog.js';
+import { addAspectRatioDirective, extractImage, getLimitedReferences, postJson, toInputReferences } from './request.js';
 
-const ROUTER_PATTERN = /\/auto|\/free|router/;
-const IMAGE_MODEL_PATTERN = /dall-e|gpt-image|flux|stable-diffusion|sdxl|midjourney|ideogram|recraft|playground|kandinsky|imagen|riverflow|gemini.*image/;
-const REFERENCE_PATTERN = /gpt-image|flux.*(kontext|redux|canny|depth|flex)|gemini.*image|img2img|image-to-image|riverflow/;
-
-const getHeaders = () => ({
-    'HTTP-Referer': window.location.origin,
-    'X-Title': 'SillyTavern Pawtrait',
-});
-
-async function generateWithChat(request, { label, apiKey, profile, chatUrl }) {
-    const aspectRatio = toGeminiAspectRatio(request.aspect_ratio);
-    const imageConfig = profile.family === 'openai-image' || profile.prefersDimensionSize
-        ? { size: request.size }
-        : { aspect_ratio: aspectRatio };
-    if (isGeminiTieredImageModel(request.model)) imageConfig.image_size = request.image_size || '1K';
-
-    const prompt = addAspectRatioDirective(request.prompt, aspectRatio);
-    const result = await postJson(chatUrl, {
-        ...buildChatImageBody(request.model, prompt, getLimitedReferences(request, profile)),
-        image_config: imageConfig,
-    }, { label, apiKey, headers: getHeaders() });
-    return extractImage(result, label);
-}
-
-async function generateWithResponses(request, { label, apiKey, profile }) {
-    const prompt = addAspectRatioDirective(request.prompt, toGeminiAspectRatio(request.aspect_ratio));
-    const result = await postJson('https://openrouter.ai/api/v1/responses', {
-        model: request.model,
-        input: [{
-            role: 'user',
-            content: [
-                { type: 'input_text', text: prompt },
-                ...getLimitedReferences(request, profile).map(url => ({ type: 'input_image', detail: 'high', image_url: url })),
-            ],
-        }],
-        modalities: ['image', 'text'],
-        stream: false,
-        image_config: { size: request.size },
-    }, { label, apiKey, headers: getHeaders() });
-
-    const image = result.output?.find(item => item?.type === 'image_generation_call' && item.result)?.result;
-    return extractImage(image ? { b64_json: image } : result, label);
-}
-
-/** OpenAI-style models handle reference images better through the Responses API. */
-function prefersResponsesApi(request, profile) {
-    return getReferences(request).length > 0
-        && profile.supportsImageInput
-        && (profile.family === 'openai-image' || profile.supportedParameters.includes('input_image'));
+/** Background removers take no prompt, and SillyTavern cannot store the SVG files vector models make. */
+function isUsable(model) {
+    const formats = model.supported_parameters?.output_format?.values || [];
+    return (model.architecture?.input_modalities || ['text']).includes('text')
+        && !(formats.length === 1 && formats[0] === 'svg');
 }
 
 export const openrouter = {
     id: 'openrouter',
     name: 'OpenRouter',
-    modelsUrl: 'https://openrouter.ai/api/v1/models',
+    modelsUrl: 'https://openrouter.ai/api/v1/images/models',
     modelsTestUrl: 'https://openrouter.ai/api/v1/models',
     chatUrl: 'https://openrouter.ai/api/v1/chat/completions',
-    defaultApiEndpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    defaultApiEndpoint: 'https://openrouter.ai/api/v1/images',
     listsModelsWithoutKey: true,
 
     parseModels(models) {
-        return models
-            .filter(model => {
-                const id = String(model.id || model.name || '').toLowerCase();
-                const output = model.architecture?.output_modalities || model.output_modalities || [];
-                return !ROUTER_PATTERN.test(id) && (output.includes('image') || IMAGE_MODEL_PATTERN.test(id));
-            })
-            .map(model => {
-                const id = String(model.id || model.name || '').toLowerCase();
-                const input = model.architecture?.input_modalities || model.input_modalities || [];
-                return { ...model, _supportsImageInput: input.includes('image') || REFERENCE_PATTERN.test(id) };
-            });
+        return models.filter(isUsable).map(model => ({ ...model, _catalog: describeOpenRouterModel(model) }));
     },
 
     async generate(request, { apiKey, profile }) {
-        const options = { label: this.name, apiKey, profile, chatUrl: this.chatUrl };
-        if (prefersResponsesApi(request, profile)) {
-            try {
-                return await generateWithResponses(request, options);
-            } catch (error) {
-                addRuntimeLog('warn', 'OpenRouter Responses failed, trying chat instead', { error });
-            }
+        const { fields, ratioInPrompt } = getSizeFields(request, profile.catalog);
+        const references = getLimitedReferences(request, profile);
+        if (references.length < (profile.catalog?.minReferences || 0)) {
+            throw new Error(`${request.model} only works with a reference image. Turn on avatars or pick another model.`);
         }
-        return generateWithChat(request, options);
+
+        const result = await postJson(this.defaultApiEndpoint, {
+            model: request.model,
+            prompt: ratioInPrompt ? addAspectRatioDirective(request.prompt, request.aspect_ratio) : request.prompt,
+            ...fields,
+            ...toInputReferences(references),
+        }, {
+            label: this.name,
+            apiKey,
+            headers: { 'HTTP-Referer': window.location.origin, 'X-Title': 'SillyTavern Pawtrait' },
+        });
+        return extractImage(result, this.name);
     },
 };

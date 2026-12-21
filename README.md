@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v1.5.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v1.6.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,16 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v1.5.0
+### 🆕 What’s New — v1.6.0
+
+- **OpenRouter and NanoGPT now use their newer image APIs.** On OpenRouter this adds many models that never showed up before, such as FLUX, Seedream, Recraft and Qwen.
+- For both, the ratios, sizes and number of reference images come from the provider's own model list instead of guesses. Press **Fetch Models** if a new model is missing.
+- When a model offers exact pixel sizes, only the sizes that fit the chosen aspect ratio are shown.
+- Upscalers, background removers and vector (SVG) models are hidden, because they need no prompt or make files SillyTavern cannot store.
+- Negative prompt is hidden on OpenRouter, because its image API does not take one.
+- 21:9 now works. It used to turn into 1:1 on Gemini models.
+
+### Earlier — v1.5.0
 
 - Error messages now name the provider and the reason, and show what the model said when it answers with text instead of an image.
 - More image reply formats are understood on every provider.
@@ -255,6 +264,7 @@ For storytellers, dreamers, and soft girls with messy imaginations 🐾✨
 
 There is no build step. `index.js` starts the extension, and the rest is in `src/`:
 
+- `src/catalog.js`: reads what each OpenRouter and NanoGPT model accepts from their model lists.
 - `src/providers/`: one file per provider. `index.js` there explains how to add one.
 - `src/image-request.js`: builds the request that every provider receives.
 - `src/host.js`: everything imported from SillyTavern or SillyBunny.

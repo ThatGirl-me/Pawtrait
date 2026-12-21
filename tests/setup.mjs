@@ -19,4 +19,4 @@ registerHooks({
 globalThis.warnings = [];
 globalThis.toastr = { warning: message => globalThis.warnings.push(message) };
 globalThis.window = { location: { origin: 'http://localhost' } };
-globalThis.$ = () => ({ length: 0 }); // No page, so the Logs tab has nothing to draw on.
+globalThis.$ = () => ({ length: 0, val: () => undefined }); // No page, so the Logs tab has nothing to draw on.

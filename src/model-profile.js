@@ -1,5 +1,6 @@
 /** Works out what a model can do from its id and the provider's model list. */
 
+import { findNearestRatio, findNearestSize } from './catalog.js';
 import {
     COMMON_IMAGE_DIMENSION_OPTIONS,
     DEFAULT_ASPECT_RATIO_OPTIONS,
@@ -18,6 +19,9 @@ import {
 } from './image-options.js';
 import { defaultSettings, getProviderId, getSettings } from './settings.js';
 
+// Their model lists say exactly what each model takes, so nothing is guessed from names.
+const CATALOG_PROVIDERS = ['nano-gpt', 'openrouter'];
+
 // Models that support imageDataUrl/imageDataUrls for reference images
 const MODELS_WITH_IMAGE_INPUT = [
     'gpt-4o-image',
@@ -30,9 +34,8 @@ const MODELS_WITH_IMAGE_INPUT = [
     'gemini-2.5-flash-preview-native-image',
 ];
 
-function getModelCapabilityPreset(modelId, family = 'generic-image', providerId = '') {
+function getModelCapabilityPreset(modelId, family = 'generic-image') {
     const id = String(modelId || '').toLowerCase();
-    const provider = String(providerId || '').toLowerCase();
 
     const toPreset = (aspectRatios = [], imageSizes = []) => ({
         aspectRatios: [...new Set(aspectRatios
@@ -76,15 +79,6 @@ function getModelCapabilityPreset(modelId, family = 'generic-image', providerId 
         /flux|nai-diffusion|stable[-_ ]?diffusion|sdxl|ideogram|recraft|hidream|z-image|qwen-image|seedream|hunyuan-image|glm-image|longcat-image|grok-.*image|imagen|kling-image|bria|lucid|riverflow|klein/.test(id)
     ) {
         return toPreset(DEFAULT_ASPECT_RATIO_OPTIONS, COMMON_IMAGE_DIMENSION_OPTIONS);
-    }
-
-    if (provider === 'openrouter') {
-        if (id.startsWith('google/')) {
-            return toPreset(GEMINI_ASPECT_RATIO_OPTIONS, ['1K', '2K', '4K']);
-        }
-        if (id.startsWith('openai/')) {
-            return toPreset(OPENAI_IMAGE_ASPECT_RATIO_OPTIONS, ['1024x1024', '1536x1024', '1024x1536']);
-        }
     }
 
     return null;
@@ -437,7 +431,6 @@ function inferMaxReferenceImages(modelId, modelData = null) {
     // Try provider metadata first when available.
     const numericPaths = [
         'max_input_images',
-        'supported_parameters.max_images',
         'supportedParameters.maxImages',
         'capabilities.max_input_images',
         'supports.max_input_images',
@@ -478,6 +471,8 @@ export function getModelRuntimeProfile(modelOrId, providerId = null) {
         }
     }
 
+    const usesCatalog = CATALOG_PROVIDERS.includes(activeProviderId);
+    const catalog = (usesCatalog && modelData?._catalog) || null;
     const inputModalities = getModelModalities(modelData, 'input');
     const outputModalities = getModelModalities(modelData, 'output');
     const supportedParameters = getModelSupportedParameters(modelData);
@@ -486,7 +481,7 @@ export function getModelRuntimeProfile(modelOrId, providerId = null) {
         ? modelData.features.map(f => String(f).toLowerCase())
         : [];
     const family = inferModelFamily(modelId, modelData);
-    const preset = getModelCapabilityPreset(modelId, family, activeProviderId);
+    const preset = getModelCapabilityPreset(modelId, family);
     const presetImageSizes = Array.isArray(preset?.imageSizes) ? preset.imageSizes : [];
     const presetAspectRatios = Array.isArray(preset?.aspectRatios) ? preset.aspectRatios : [];
     const presetHasTierSizes = presetImageSizes.some(isTierImageSizeValue);
@@ -509,7 +504,9 @@ export function getModelRuntimeProfile(modelOrId, providerId = null) {
         features.some(f => /image_to_image|image-input|img2img/.test(f))
     );
 
-    const supportsImageInput = supportsImageInputFromMetadata || supportsImageInputFromHeuristics;
+    const supportsImageInput = catalog
+        ? catalog.maxReferences !== 0
+        : supportsImageInputFromMetadata || supportsImageInputFromHeuristics;
 
     // This controls visibility of model-specific image size/resolution options.
     const supportsTieredImageSize = (
@@ -535,7 +532,7 @@ export function getModelRuntimeProfile(modelOrId, providerId = null) {
         supportedParameters.includes('resolutions')
     );
 
-    const supportsNegativePrompt = (() => {
+    const supportsNegativePrompt = catalog?.negativePrompt ?? (() => {
         if (['gemini-image', 'openai-image'].includes(family)) return false;
         if (id.includes('kontext')) return false;
         if (activeProviderId === 'pollinations') return false;
@@ -544,7 +541,7 @@ export function getModelRuntimeProfile(modelOrId, providerId = null) {
         return false;
     })();
 
-    const supportsAdvancedParams = (() => {
+    const supportsAdvancedParams = catalog?.steps ?? (() => {
         if (['gemini-image', 'openai-image'].includes(family)) return false;
         if (activeProviderId === 'pollinations') return false;
         if (/nai-diffusion|stable[-_]?diffusion|sdxl/.test(id)) return true;
@@ -569,7 +566,10 @@ export function getModelRuntimeProfile(modelOrId, providerId = null) {
         resolutionAspectRatios: resolutionMeta.aspectRatios,
         presetAspectRatios,
         presetImageSizes,
-        maxReferenceImages: inferMaxReferenceImages(modelId, modelData),
+        maxReferenceImages: catalog ? catalog.maxReferences : inferMaxReferenceImages(modelId, modelData),
+        catalog,
+        // The list has not arrived yet, so the saved ratio and size must be left alone.
+        catalogPending: usesCatalog && !catalog,
         modelData,
     };
 }
@@ -586,6 +586,9 @@ function extractStringArrayByPaths(source, paths) {
 }
 
 export function getModelAspectRatioOptions(profile) {
+    if (profile?.catalog?.aspectRatios.length > 0) return [...profile.catalog.aspectRatios];
+    if (profile?.catalog || profile?.catalogPending) return [...DEFAULT_ASPECT_RATIO_OPTIONS];
+
     const rawAspectRatios = extractStringArrayByPaths(profile?.modelData, [
         'supported_parameters.aspect_ratios',
         'supported_parameters.supported_aspect_ratios',
@@ -621,7 +624,15 @@ export function getModelAspectRatioOptions(profile) {
     return [...DEFAULT_ASPECT_RATIO_OPTIONS];
 }
 
-export function getModelImageSizeOptions(profile) {
+/** @param {string} [aspectRatio] Leaves out exact dimensions of any other shape */
+export function getModelImageSizeOptions(profile, aspectRatio = '') {
+    if (profile?.catalogPending) return [];
+    if (profile?.catalog) {
+        return profile.catalog.sizes
+            .filter(size => !size.ratio || !aspectRatio || size.ratio === aspectRatio)
+            .map(size => size.value);
+    }
+
     // These two take exact dimensions, which come from the aspect ratio.
     if (['pollinations', 'novelai'].includes(profile?.providerId)) {
         return [];
@@ -676,7 +687,8 @@ export function getEffectiveAspectRatioForModel(aspectRatio, modelOrId) {
     if (available.length === 0) return defaultSettings.aspect_ratio;
 
     const normalized = normalizeAspectRatioValue(aspectRatio) || defaultSettings.aspect_ratio;
-    return available.includes(normalized) ? normalized : available[0];
+    if (profile.catalogPending) return normalized;
+    return available.find(ratio => normalizeAspectRatioValue(ratio) === normalized) || findNearestRatio(normalized, available);
 }
 
 export function getModelRequestSize(profile, aspectRatio) {
@@ -688,8 +700,11 @@ export function getModelRequestSize(profile, aspectRatio) {
 }
 
 export function getEffectiveModelSizeOption(profile, requestedSize, aspectRatio) {
-    const options = getModelImageSizeOptions(profile);
+    if (profile?.catalogPending) return requestedSize || '';
+
+    const options = getModelImageSizeOptions(profile, aspectRatio);
     if (options.length === 0) return '';
+    if (profile.catalog) return options.includes(requestedSize) ? requestedSize : findNearestSize(requestedSize, options);
 
     const normalizedRequested = normalizeImageSizeOptionValue(requestedSize);
     if (normalizedRequested && options.includes(normalizedRequested)) {

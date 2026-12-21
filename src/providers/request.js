@@ -153,11 +153,22 @@ export function getReferences(request) {
 
 export function getLimitedReferences(request, profile) {
     const references = getReferences(request);
-    const max = profile.maxReferenceImages || (profile.family === 'gemini-image' ? 5 : Infinity);
+    const max = profile.maxReferenceImages ?? (profile.family === 'gemini-image' ? 5 : Infinity);
     if (references.length <= max) return references;
+
+    if (max === 0) {
+        toastr.warning(`${profile.modelId} does not take reference images. Generating without them.`, 'Pawtrait');
+        return [];
+    }
 
     toastr.warning(`${profile.modelId} supports up to ${max} reference images. Using the first ${max}.`, 'Pawtrait');
     return references.slice(0, max);
+}
+
+/** Reference images as OpenRouter's and NanoGPT's image APIs take them. */
+export function toInputReferences(references) {
+    if (references.length === 0) return {};
+    return { input_references: references.map(url => ({ type: 'image_url', image_url: { url } })) };
 }
 
 /** Chat-style image APIs have no reliable ratio setting, so the prompt asks for it too. */

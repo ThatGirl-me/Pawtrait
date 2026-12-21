@@ -7,7 +7,7 @@ export const extensionName = 'pawtrait';
 export const defaultSettings = {
     // API Settings
     provider: 'nano-gpt', // 'nano-gpt' | 'openrouter' | 'linkapi' | 'novelai' | 'pollinations' | 'custom'
-    api_endpoint: 'https://nano-gpt.com/v1/images/generations',
+    api_endpoint: 'https://nano-gpt.com/api/v1/images',
     custom_api_endpoint: '',
     api_key: '',  // Legacy - kept for backwards compatibility
     model: 'hidream',

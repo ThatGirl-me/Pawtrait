@@ -14,6 +14,7 @@ import { normalizeAspectRatioValue } from './image-options.js';
 import { buildImageRequest, sendImageRequest } from './image-request.js';
 import { addRuntimeLog } from './logs.js';
 import { getEffectiveAspectRatioForModel, getModelRuntimeProfile, getStudioEnhanceFormat } from './model-profile.js';
+import { updateStudioControlVisibility } from './models-ui.js';
 import { isNovelAIV5 } from './providers/novelai.js';
 import { defaultSettings, extensionName, getCurrentApiKey, getSettings } from './settings.js';
 import { cleanText, escapeHtml, hasOption } from './util.js';
@@ -748,6 +749,7 @@ export function bindStudioEvents() {
         const effective = getEffectiveAspectRatioForModel(selected, settings.model);
         $(this).val(effective);
         settings.studio_aspect_ratio = effective;
+        updateStudioControlVisibility(); // Some models offer different sizes per ratio
         saveSettingsDebounced();
     });
 

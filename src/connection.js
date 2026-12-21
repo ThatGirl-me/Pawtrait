@@ -9,6 +9,7 @@ import {
     updateStudioControlVisibility,
     updateStudioFormatBadge,
 } from './models-ui.js';
+import { setCachedModels } from './model-profile.js';
 import { getActiveProvider } from './providers/index.js';
 import { defaultSettings, getCurrentApiKey, getSettings, setCurrentApiKey } from './settings.js';
 import { fetchSummarizerModelsFromAPI, toggleSummarizerModelList } from './summarizer-models.js';
@@ -70,6 +71,7 @@ export function bindConnectionEvents() {
 
         // Clear model dropdown and fetch models for new provider
         getSettings().model = '';
+        setCachedModels([]); // Providers share model ids but not limits
         $('#nig_model').empty().append('<option value="">-- Click Fetch Models --</option>');
         updateGenerationControlOptions('');
         updateModelInfo();

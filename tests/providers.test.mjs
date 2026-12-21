@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import './setup.mjs';
 
 const { extractImage, fetchImage } = await import('../src/providers/request.js');
+const { custom } = await import('../src/providers/custom.js');
 const { nanogpt } = await import('../src/providers/nanogpt.js');
 const { openrouter } = await import('../src/providers/openrouter.js');
 const { pollinations } = await import('../src/providers/pollinations.js');
@@ -10,6 +11,7 @@ const { pollinations } = await import('../src/providers/pollinations.js');
 const PNG = 'iVBORw0KGgo=';
 const DATA_URL = `data:image/png;base64,${PNG}`;
 const REF = 'data:image/png;base64,cmVm';
+const REPLY = { data: [{ b64_json: PNG }] };
 
 function mockFetch(t, ...replies) {
     const calls = [];
@@ -50,25 +52,38 @@ test('image links are downloaded without the API key, and a dead link is an erro
     await assert.rejects(fetchImage('https://cdn.example/a'), /404: gone/);
 });
 
-test('NanoGPT retries once with the other reference field, but only for 400 and 422', async (t) => {
-    const request = { model: 'm', prompt: 'p', imageDataUrl: REF };
-    const context = { settings: {}, apiKey: 'k', profile: {} };
-    let calls = mockFetch(t, [400, 'bad'], [200, { data: [{ b64_json: PNG }] }]);
-    await nanogpt.generate(request, context);
+test('custom endpoints get one retry with the other reference field, but only for 400 and 422', async (t) => {
+    const request = { model: 'm', prompt: 'p', aspect_ratio: '1:1', imageDataUrl: REF };
+    const context = { settings: { api_endpoint: 'https://my.gw/v1/images' }, apiKey: 'k', profile: {} };
+    let calls = mockFetch(t, [400, 'bad'], [200, REPLY]);
+    await custom.generate(request, context);
     assert.deepEqual(calls[1].body.imageDataUrls, [REF]);
     assert.equal(calls[1].body.imageDataUrl, undefined);
     calls = mockFetch(t, [401, { error: { message: 'bad key' } }]);
-    await assert.rejects(nanogpt.generate(request, context), /NanoGPT error 401: bad key/);
+    await assert.rejects(custom.generate(request, context), /Custom endpoint error 401: bad key/);
     assert.equal(calls.length, 1);
 });
 
-test('OpenRouter falls back to chat when the Responses API fails, and limits references', async (t) => {
-    const calls = mockFetch(t, [500, 'down'], [200, { b64_json: PNG }]);
-    const profile = { modelId: 'm', family: 'openai-image', supportsImageInput: true, supportedParameters: [], maxReferenceImages: 1 };
-    await openrouter.generate({ model: 'm', prompt: 'p', size: '1x1', aspect_ratio: '1:1', imageDataUrls: [REF, REF] }, { apiKey: 'k', profile });
-    assert.deepEqual(calls.map(call => call.url.split('/v1/')[1]), ['responses', 'chat/completions']);
-    assert.equal(calls[1].body.messages[0].content.length, 2);
+test('NanoGPT retries with one reference only when the limit is not listed', async (t) => {
+    const request = { model: 'm', prompt: 'p', aspect_ratio: '1:1', imageDataUrls: [REF, REF] };
+    let calls = mockFetch(t, [400, 'too many'], [200, REPLY]);
+    await nanogpt.generate(request, { apiKey: 'k', profile: { maxReferenceImages: null } });
+    assert.deepEqual(calls.map(call => call.body.input_references.length), [2, 1]);
+    calls = mockFetch(t, [400, 'bad prompt']);
+    await assert.rejects(nanogpt.generate(request, { apiKey: 'k', profile: { maxReferenceImages: 4 } }), /bad prompt/);
+    assert.equal(calls.length, 1);
+});
+
+test('OpenRouter sends references in its own format, up to the listed limit', async (t) => {
+    const calls = mockFetch(t, [200, REPLY]);
+    const request = { model: 'm', prompt: 'p', aspect_ratio: '1:1', imageDataUrls: [REF, REF] };
+    await openrouter.generate(request, { apiKey: 'k', profile: { modelId: 'm', maxReferenceImages: 1 } });
+    assert.equal(calls[0].url, 'https://openrouter.ai/api/v1/images');
+    assert.deepEqual(calls[0].body.input_references, [{ type: 'image_url', image_url: { url: REF } }]);
     assert.match(globalThis.warnings.at(-1), /up to 1 reference/);
+    await openrouter.generate(request, { apiKey: 'k', profile: { modelId: 'm', maxReferenceImages: 0 } });
+    assert.equal(calls[1].body.input_references, undefined);
+    assert.match(globalThis.warnings.at(-1), /does not take reference images/);
 });
 
 test('Pollinations retries server errors but not bad requests', async (t) => {

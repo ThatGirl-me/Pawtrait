@@ -42,22 +42,25 @@ export function updateStudioFormatBadge() {
     $('#nig_studio_general_enhance_field').toggle(format !== 'nai');
 }
 
+function fillRatioSelect(select, profile, selected) {
+    const ratios = getModelAspectRatioOptions(profile);
+    if (!ratios.includes(selected)) ratios.push(selected); // Saved for a model whose list is still loading
+    select.html(ratios
+        .map(ratio => `<option value="${escapeHtml(ratio)}">${escapeHtml(ASPECT_RATIO_LABELS[ratio] || ratio)}</option>`)
+        .join(''));
+    select.val(selected);
+}
+
 export function updateGenerationControlOptions(modelId = null) {
     const settings = getSettings();
     const hasExplicitModel = modelId !== null && modelId !== undefined;
     const selectedModel = hasExplicitModel ? String(modelId || '') : settings.model;
     const profile = getModelRuntimeProfile(selectedModel);
-    const availableRatios = getModelAspectRatioOptions(profile);
 
     const ratioSelect = $('#nig_aspect_ratio');
     if (ratioSelect.length) {
-        const optionsHtml = availableRatios
-            .map(ratio => `<option value="${ratio}">${ASPECT_RATIO_LABELS[ratio] || ratio}</option>`)
-            .join('');
-        ratioSelect.html(optionsHtml);
-
         const effectiveRatio = getEffectiveAspectRatioForModel(settings.aspect_ratio, selectedModel);
-        ratioSelect.val(effectiveRatio);
+        fillRatioSelect(ratioSelect, profile, effectiveRatio);
 
         if (settings.aspect_ratio !== effectiveRatio) {
             settings.aspect_ratio = effectiveRatio;
@@ -71,7 +74,8 @@ export function updateGenerationControlOptions(modelId = null) {
         return;
     }
 
-    const availableSizes = getModelImageSizeOptions(profile);
+    const ratioForSize = settings.aspect_ratio || defaultSettings.aspect_ratio;
+    const availableSizes = getModelImageSizeOptions(profile, ratioForSize);
     if (availableSizes.length === 0) {
         sizeField.hide();
         return;
@@ -79,11 +83,10 @@ export function updateGenerationControlOptions(modelId = null) {
 
     sizeField.show();
     const sizeHtml = availableSizes
-        .map(size => `<option value="${size}">${size}</option>`)
+        .map(size => `<option value="${escapeHtml(size)}">${escapeHtml(size)}</option>`)
         .join('');
     sizeSelect.html(sizeHtml);
 
-    const ratioForSize = settings.aspect_ratio || defaultSettings.aspect_ratio;
     const effectiveSize = getEffectiveModelSizeOption(profile, settings.image_size, ratioForSize);
     sizeSelect.val(effectiveSize);
 
@@ -91,7 +94,6 @@ export function updateGenerationControlOptions(modelId = null) {
         settings.image_size = effectiveSize;
         saveSettingsDebounced();
     }
-
 }
 
 export function updateStudioControlVisibility(modelId = null) {
@@ -100,15 +102,10 @@ export function updateStudioControlVisibility(modelId = null) {
     const profile = getModelRuntimeProfile(selectedModel);
 
     // Update aspect ratio dropdown
-    const availableRatios = getModelAspectRatioOptions(profile);
     const ratioSelect = $('#nig_studio_aspect_ratio');
     if (ratioSelect.length) {
-        const optionsHtml = availableRatios
-            .map(ratio => `<option value="${ratio}">${ASPECT_RATIO_LABELS[ratio] || ratio}</option>`)
-            .join('');
-        ratioSelect.html(optionsHtml);
         const effectiveRatio = getEffectiveAspectRatioForModel(settings.studio_aspect_ratio, selectedModel);
-        ratioSelect.val(effectiveRatio);
+        fillRatioSelect(ratioSelect, profile, effectiveRatio);
         if (settings.studio_aspect_ratio !== effectiveRatio) {
             settings.studio_aspect_ratio = effectiveRatio;
             saveSettingsDebounced();
@@ -119,14 +116,14 @@ export function updateStudioControlVisibility(modelId = null) {
     const sizeField = $('#nig_studio_image_size_field');
     const sizeSelect = $('#nig_studio_image_size');
     if (sizeField.length && sizeSelect.length) {
-        const availableSizes = getModelImageSizeOptions(profile);
+        const ratioForSize = settings.studio_aspect_ratio || defaultSettings.studio_aspect_ratio;
+        const availableSizes = getModelImageSizeOptions(profile, ratioForSize);
         if (availableSizes.length === 0) {
             sizeField.hide();
         } else {
             sizeField.show();
-            const sizeHtml = availableSizes.map(size => `<option value="${size}">${size}</option>`).join('');
+            const sizeHtml = availableSizes.map(size => `<option value="${escapeHtml(size)}">${escapeHtml(size)}</option>`).join('');
             sizeSelect.html(sizeHtml);
-            const ratioForSize = settings.studio_aspect_ratio || defaultSettings.studio_aspect_ratio;
             const effectiveSize = getEffectiveModelSizeOption(profile, settings.studio_image_size, ratioForSize);
             sizeSelect.val(effectiveSize);
             if (settings.studio_image_size !== effectiveSize) {
@@ -168,6 +165,7 @@ export function updateModelInfo() {
         infoEl.html('Reference images are not supported yet.<br><small>More than 28 steps costs Anlas</small>').css('color', '#f0ad4e');
     } else if (profile.supportsImageInput) {
         const extras = [];
+        if (profile.catalog?.minReferences > 0) extras.push('needs at least one');
         if (Number.isFinite(profile.maxReferenceImages) && profile.maxReferenceImages > 0) {
             extras.push(`max ${profile.maxReferenceImages} references`);
         }
@@ -301,8 +299,8 @@ function updateModelDropdown(models) {
         saveSettingsDebounced();
     }
 
-    updateGenerationControlOptions(select.val());
-    updateModelInfo();
+    updateStudioControlVisibility(select.val());
+    updateModelInfo(); // Also updates the Generation tab's controls
 }
 
 export async function fetchModelsFromAPI(silent = false) {

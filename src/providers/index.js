@@ -4,7 +4,7 @@
  *   modelsUrl              image model list; or staticModels + defaultModel
  *   modelsTestUrl          used by Test Connection and as the chat model list (chatModelsUrl overrides the latter)
  *   chatUrl                used by Summarize and Enhance
- *   parseModels(models)    optional: keep image models only, set _supportsImageInput
+ *   parseModels(models)    optional: keep image models only, set _supportsImageInput or _catalog (see catalog.js)
  *   generate(request, { settings, apiKey, profile })  resolves to { imageData, mimeType, seed? } or throws
  * To add one: create its file, list it here, and add its id to api_keys in settings.js and to settings.html.
  */

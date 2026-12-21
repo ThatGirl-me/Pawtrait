@@ -4,15 +4,15 @@ import { saveSettings, saveSettingsDebounced } from './host.js';
 import { getCharacterAvatar, getUserAvatar } from './characters.js';
 import { showErrorPopup } from './error-popup.js';
 import { addToGallery, clearGallery } from './gallery.js';
-import { normalizeAspectRatioValue, normalizeImageSizeOptionValue } from './image-options.js';
+import { normalizeAspectRatioValue } from './image-options.js';
 import { buildImageRequest, requireApiAccess, sendImageRequest } from './image-request.js';
 import { addRuntimeLog } from './logs.js';
 import {
     getEffectiveAspectRatioForModel,
     getEffectiveModelSizeOption,
-    getModelImageSizeOptions,
     getModelRuntimeProfile,
 } from './model-profile.js';
+import { updateGenerationControlOptions } from './models-ui.js';
 import { buildPromptText, getRecentMessages } from './prompt.js';
 import { defaultSettings, extensionName, getSettings } from './settings.js';
 import { toImageDataUrl } from './util.js';
@@ -91,22 +91,15 @@ export function bindGenerationEvents() {
         const effective = getEffectiveAspectRatioForModel(selected, settings.model);
         $(this).val(effective);
         settings.aspect_ratio = effective;
+        updateGenerationControlOptions(); // Some models offer different sizes per ratio
         saveSettingsDebounced();
     });
 
     $('#nig_image_size').on('change', function() {
         const settings = getSettings();
         const profile = getModelRuntimeProfile(settings.model);
-        const allowed = getModelImageSizeOptions(profile);
-        if (allowed.length === 0) {
-            $('#nig_image_size_field').hide();
-            return;
-        }
-
-        const requested = normalizeImageSizeOptionValue($(this).val());
-        const imageSize = requested && allowed.includes(requested)
-            ? requested
-            : getEffectiveModelSizeOption(profile, settings.image_size, settings.aspect_ratio);
+        const imageSize = getEffectiveModelSizeOption(profile, $(this).val(), settings.aspect_ratio);
+        if (!imageSize) return;
         $(this).val(imageSize);
         settings.image_size = imageSize;
         saveSettingsDebounced();

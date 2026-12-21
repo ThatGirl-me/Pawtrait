@@ -9,7 +9,6 @@ import {
     updateSavedPersonasList,
 } from './characters.js';
 import { renderGallery } from './gallery.js';
-import { normalizeImageSizeOptionValue } from './image-options.js';
 import { renderRuntimeLogs, scheduleRuntimeLogRender } from './logs.js';
 import {
     fetchModelsFromAPI,
@@ -33,9 +32,8 @@ export async function loadSettings() {
     $('#nig_api_endpoint').val(s.api_endpoint);
     $('#nig_api_key').val(getCurrentApiKey());  // Show current provider's key
     $('#nig_aspect_ratio').val(s.aspect_ratio);
-    const normalizedImageSize = normalizeImageSizeOptionValue(s.image_size) || defaultSettings.image_size;
-    s.image_size = normalizedImageSize;
-    $('#nig_image_size').val(normalizedImageSize);
+    s.image_size ||= defaultSettings.image_size;
+    $('#nig_image_size').val(s.image_size);
     $('#nig_max_prompt_length').val(s.max_prompt_length);
     $('#nig_use_avatars').prop('checked', s.use_avatars);
     $('#nig_include_persona').prop('checked', s.include_persona !== false);
