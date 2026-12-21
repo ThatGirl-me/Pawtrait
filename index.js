@@ -2076,7 +2076,7 @@ function inferMaxReferenceImages(modelId, modelData = null) {
 
     // Known limits by model family/version.
     if (isGemini25FlashImageModel(id)) return 3;
-    if (isGemini3ProImagePreviewModel(id)) return 14;
+    if (isGeminiTieredImageModel(id)) return 14;
     if (id.includes('gemini') && id.includes('image')) return 5;
 
     return null;
@@ -2147,7 +2147,7 @@ function getModelRuntimeProfile(modelOrId, providerId = null) {
         supportedParameters.includes('size') ||
         supportedParameters.includes('resolutions') ||
         features.some(f => /image[_-]?size|size[_-]?tier/.test(f)) ||
-        isGemini3ProImagePreviewModel(id)
+        isGeminiTieredImageModel(id)
     );
 
     const prefersDimensionSize = (
@@ -2633,7 +2633,7 @@ function getProviderConfig(settings) {
             name: 'Pollinations.ai',
             modelsUrl: 'https://gen.pollinations.ai/image/models',
             modelsTestUrl: 'https://gen.pollinations.ai/text/models',
-            chatUrl: 'https://text.pollinations.ai/openai/v1/chat/completions',
+            chatUrl: 'https://gen.pollinations.ai/v1/chat/completions',
             defaultApiEndpoint: 'https://gen.pollinations.ai/image/',
             supportsGzipModelsResponse: false,
             noApiKeyRequired: false,  // API key required
@@ -3797,8 +3797,9 @@ function getGeminiAspectRatio(aspectRatio) {
     return supported.includes(aspectRatio) ? aspectRatio : '1:1';
 }
 
-function isGemini3ProImagePreviewModel(modelId) {
-    return (modelId || '').toString().toLowerCase().includes('gemini-3-pro-image-preview');
+/** Gemini image models that accept 1K/2K/4K sizes and up to 14 reference images. */
+function isGeminiTieredImageModel(modelId) {
+    return /gemini-(3-pro-image|3\.1-flash-image|nano-banana-(2\.1|3))/i.test(modelId || '');
 }
 
 function isGemini25FlashImageModel(modelId) {
@@ -3807,7 +3808,7 @@ function isGemini25FlashImageModel(modelId) {
 
 function getGeminiMaxReferenceImages(modelId) {
     if (isGemini25FlashImageModel(modelId)) return 3;
-    if (isGemini3ProImagePreviewModel(modelId)) return 14;
+    if (isGeminiTieredImageModel(modelId)) return 14;
     return 5;
 }
 
@@ -3923,7 +3924,7 @@ async function sendGeminiImageRequest(settings, requestBody) {
     };
 
     // Gemini 3 preview supports explicit image size tiers.
-    if (isGemini3ProImagePreviewModel(modelId)) {
+    if (isGeminiTieredImageModel(modelId)) {
         const selectedImageSize = String(requestBody.image_size || settings.image_size || '').trim();
         imageConfig.imageSize = selectedImageSize || getGeminiImageSizeFromRequestedSize(requestBody.size);
     }
@@ -4295,7 +4296,7 @@ async function sendOpenRouterImageRequest(settings, requestBody) {
         imageConfig.size = requestBody.size || getImageSize(settings.aspect_ratio || '1:1');
         delete imageConfig.aspect_ratio;
     }
-    if (isGemini3ProImagePreviewModel(requestBody.model)) {
+    if (isGeminiTieredImageModel(requestBody.model)) {
         const selectedImageSize = String(requestBody.image_size || settings.image_size || '').trim();
         imageConfig.image_size = selectedImageSize || getGeminiImageSizeFromRequestedSize(requestBody.size);
     }

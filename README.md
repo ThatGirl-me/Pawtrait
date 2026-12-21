@@ -45,6 +45,7 @@ Made with paws. Made with love. 🐾💗
 - **Security fix:** prompts and names can no longer run code in the gallery or popups.
 - The 🐾 button now also appears on your own messages and on older messages you load.
 - Studio prompts are kept after a reload, and Fetch Models says whether it worked.
+- 1K/2K/4K sizes now work on current Gemini image models (3 Pro, 3.1 Flash, Nano Banana 2.1 and 3).
 - Images are saved with the right file type, and the Pollinations key is no longer part of the web address.
 
 ### Earlier — v1.0.3
