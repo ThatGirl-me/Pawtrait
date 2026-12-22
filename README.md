@@ -279,4 +279,14 @@ There is no build step. `index.js` starts the extension, and the rest is in `src
 - `src/image-request.js`: builds the request that every provider receives.
 - `src/host.js`: everything imported from SillyTavern or SillyBunny.
 
-Run the tests with Node 22.15 or newer: `node --test "tests/*.test.mjs"`
+Tests need Node 22.15 or newer. None of them needs an API key or makes a paid request.
+
+| What it checks | Command |
+| - | - |
+| Pawtrait's own code | `node --test "tests/*.test.mjs"` |
+| Loading and making images inside a real SillyBunny or SillyTavern | `HOST_DIR=../SillyBunny node --test tests/host/load.mjs` |
+| Today's OpenRouter and NanoGPT model lists | `node --test tests/live/model-lists.mjs` |
+
+The second one needs a SillyBunny or SillyTavern folder with its packages installed, plus Playwright: `npm install --no-save playwright && npx playwright install chromium`. It uses a temporary data folder, so your chats and settings are not touched.
+
+GitHub runs the first two on every push, with SillyBunny's staging branch and SillyTavern's release branch, and all three every Monday (`.github/workflows/tests.yml`).
