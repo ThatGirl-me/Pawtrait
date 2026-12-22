@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v2.0.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v2.1.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,12 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v2.0.0
+### 🆕 What’s New — v2.1.0
+
+- **Summarize, Enhance and Auto negative can use your connection profiles.** Pick one under Connection → AI Summarizer → Text AI. It uses the profile's own model and key, so your image provider no longer has to offer chat models.
+- If Auto-Summarize fails, a message now says why. Before, the plain message text was used without telling you.
+
+### Earlier — v2.0.0
 
 Everything from v1.4.0 to v1.7.0 below, released together: direct NovelAI, newer OpenRouter and NanoGPT image APIs, a gallery stored as files, and many fixes. Pawtrait is now tested automatically with SillyBunny's staging branch and SillyTavern's release version.
 
@@ -160,7 +165,7 @@ Then:
 - Choose Provider
 - Add API Key (per provider)
 - Fetch Models
-- Optionally: enable AI summarizer
+- Optionally: enable AI summarizer, with your image provider or one of your connection profiles
 
 ### 👤 Characters
 - Add your **Character visual overrides**

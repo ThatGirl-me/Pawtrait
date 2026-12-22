@@ -6,6 +6,7 @@ export const extension_settings = { pawtrait: { provider: 'custom' } };
 export const getBase64Async = async blob =>
     'data:' + blob.type + ';base64,' + Buffer.from(await blob.arrayBuffer()).toString('base64');
 export const saveSettingsDebounced = () => {};
+export const getContext = () => globalThis.hostContext;
 export const getRequestHeaders = () => ({});
 export const saveBase64AsFile = (...args) => globalThis.saveFile(...args);
 `;

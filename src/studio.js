@@ -7,7 +7,7 @@ import {
     getCharacterByName,
     getCharacterCardDescription,
 } from './characters.js';
-import { sendChatRequest } from './chat-request.js';
+import { askTextModel, getTextModelLabel, getTextModelProblem } from './chat-request.js';
 import { showErrorPopup } from './error-popup.js';
 import { addToGallery } from './gallery.js';
 import { normalizeAspectRatioValue } from './image-options.js';
@@ -211,13 +211,9 @@ async function enhanceStudioPrompt() {
         return;
     }
 
-    if (!getCurrentApiKey()) {
-        toastr.error('API Key is required for AI enhancement.', 'Pawtrait');
-        return;
-    }
-
-    if (!settings.summarizer_model) {
-        toastr.error('No summarizer model configured. Set one in the Connection tab.', 'Pawtrait');
+    const problem = getTextModelProblem();
+    if (problem) {
+        toastr.error(problem, 'Pawtrait');
         return;
     }
 
@@ -273,18 +269,8 @@ async function enhanceStudioPrompt() {
                 userContent += `\n\nArtist/Style: ${naiArtistStr}\nIMPORTANT: Incorporate this artist style into the prompt using the exact formatting provided above. Place artist tags in the base prompt's style/medium section.`;
             }
 
-            const chatBody = {
-                model: settings.summarizer_model,
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userContent },
-                ],
-                max_tokens: 2000,
-                temperature: 0.4,
-            };
-
             addRuntimeLog('info', 'Studio prompt enhancement started', {
-                model: settings.summarizer_model,
+                model: getTextModelLabel(),
                 inputLength: rawPrompt.length,
                 characterCount: characterLines.length,
                 enhanceFormat: 'nai',
@@ -292,9 +278,7 @@ async function enhanceStudioPrompt() {
                 artists: naiArtistStr || '(none)',
             });
 
-            const respJson = await sendChatRequest(chatBody);
-            const rawResponse = respJson.choices?.[0]?.message?.content?.trim();
-            if (!rawResponse) throw new Error('No enhanced prompt returned');
+            const rawResponse = await askTextModel({ system: systemPrompt, user: userContent, maxTokens: 2000, temperature: 0.4 });
 
             // Try JSON parse
             let parsed = null;
@@ -354,18 +338,8 @@ async function enhanceStudioPrompt() {
                 userContent += `\n\nArtist/Style: ${artistStr}\nIMPORTANT: Incorporate this artist style into the prompt using the exact formatting provided above. Place artist tags in the base prompt's style/medium section.`;
             }
 
-            const chatBody = {
-                model: settings.summarizer_model,
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userContent },
-                ],
-                max_tokens: 1500,
-                temperature: 0.4,
-            };
-
             addRuntimeLog('info', 'Studio prompt enhancement started', {
-                model: settings.summarizer_model,
+                model: getTextModelLabel(),
                 inputLength: rawPrompt.length,
                 characterCount: characterLines.length,
                 enhanceFormat: enhanceFormat,
@@ -373,12 +347,7 @@ async function enhanceStudioPrompt() {
                 enhanceLength: settings.studio_enhance_length || 'detailed',
             });
 
-            const respJson = await sendChatRequest(chatBody);
-            const enhanced = respJson.choices?.[0]?.message?.content?.trim();
-
-            if (!enhanced) {
-                throw new Error('No enhanced prompt returned');
-            }
+            const enhanced = await askTextModel({ system: systemPrompt, user: userContent, maxTokens: 1500, temperature: 0.4 });
 
             $('#nig_studio_prompt').val(enhanced).trigger('input');
             addRuntimeLog('info', 'Studio prompt enhanced', {
@@ -403,12 +372,9 @@ async function autoGenerateNegativePrompt() {
         toastr.warning('Please enter a positive prompt first.', 'Pawtrait');
         return;
     }
-    if (!getCurrentApiKey()) {
-        toastr.error('API Key is required.', 'Pawtrait');
-        return;
-    }
-    if (!settings.summarizer_model) {
-        toastr.error('No summarizer model configured. Set one in the Connection tab.', 'Pawtrait');
+    const problem = getTextModelProblem();
+    if (problem) {
+        toastr.error(problem, 'Pawtrait');
         return;
     }
 
@@ -432,25 +398,12 @@ async function autoGenerateNegativePrompt() {
             ? `Positive prompt: ${positivePrompt}\n\nCharacters in scene:\n${characterLines.join('\n')}`
             : `Positive prompt: ${positivePrompt}`;
 
-        const chatBody = {
-            model: settings.summarizer_model,
-            messages: [
-                { role: 'system', content: systemPrompt },
-                { role: 'user', content: userContent },
-            ],
-            max_tokens: 500,
-            temperature: 0.3,
-        };
-
         addRuntimeLog('info', 'Auto negative prompt started', {
-            model: settings.summarizer_model,
+            model: getTextModelLabel(),
             promptLength: positivePrompt.length,
         });
 
-        const respJson = await sendChatRequest(chatBody);
-        const negative = respJson.choices?.[0]?.message?.content?.trim();
-
-        if (!negative) throw new Error('No negative prompt returned');
+        const negative = await askTextModel({ system: systemPrompt, user: userContent, maxTokens: 500, temperature: 0.3 });
 
         $('#nig_studio_negative_prompt').val(negative).trigger('input');
         addRuntimeLog('info', 'Auto negative prompt generated', {

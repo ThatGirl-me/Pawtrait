@@ -21,6 +21,7 @@ import {
     updateActiveCharactersList,
     updateSavedCharactersList,
 } from './src/characters.js';
+import { getTextModelLabel } from './src/chat-request.js';
 import { bindConnectionEvents, bindConnectionTest } from './src/connection.js';
 import { moveGalleryToFiles } from './src/gallery.js';
 import { bindGenerationEvents, bindPromptPreview, slashCommandHandler } from './src/generate.js';
@@ -28,6 +29,7 @@ import { addRuntimeLog, bindLogEvents } from './src/logs.js';
 import { bindMessageButton, injectAllMessageButtons } from './src/message-popup.js';
 import { bindTabEvents, loadSettings } from './src/settings-ui.js';
 import { extensionName, getSettings } from './src/settings.js';
+import { updateTextProfileDropdown } from './src/summarizer-models.js';
 import { bindStudioEvents, populateStudioPersonaDropdown, studioSlashCommandHandler } from './src/studio.js';
 
 jQuery(async () => {
@@ -51,7 +53,7 @@ jQuery(async () => {
     addRuntimeLog('info', 'Settings loaded', {
         provider: getSettings().provider,
         model: getSettings().model,
-        summarizer: getSettings().summarizer_model,
+        summarizer: getTextModelLabel(),
     });
 
     // Delayed refresh of character dropdown to ensure characters are loaded
@@ -92,7 +94,13 @@ jQuery(async () => {
         setTimeout(populateActiveCharacterDropdown, 600);
         setTimeout(populateStudioPersonaDropdown, 700);
         updateActiveCharactersList();
+        updateTextProfileDropdown();
     });
+
+    // The profile list changes when a profile is added, edited or deleted.
+    for (const type of ['CREATED', 'UPDATED', 'DELETED']) {
+        eventSource.on(event_types[`CONNECTION_PROFILE_${type}`], () => setTimeout(updateTextProfileDropdown));
+    }
 
     setTimeout(injectAllMessageButtons, 500);
 

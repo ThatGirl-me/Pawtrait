@@ -1,6 +1,7 @@
 /** The Connection tab. */
 
 import { saveSettings, saveSettingsDebounced } from './host.js';
+import { getTextModelLabel } from './chat-request.js';
 import { addRuntimeLog } from './logs.js';
 import {
     fetchModelsFromAPI,
@@ -12,7 +13,7 @@ import {
 import { setCachedModels } from './model-profile.js';
 import { getActiveProvider } from './providers/index.js';
 import { defaultSettings, getCurrentApiKey, getSettings, setCurrentApiKey } from './settings.js';
-import { fetchSummarizerModelsFromAPI, toggleSummarizerModelList } from './summarizer-models.js';
+import { fetchSummarizerModelsFromAPI, toggleSummarizerModelList, updateTextProfileDropdown } from './summarizer-models.js';
 
 export function bindConnectionEvents() {
     // API Settings
@@ -111,6 +112,13 @@ export function bindConnectionEvents() {
         updateStudioControlVisibility(selectedModel);
         updateModelInfo();
         updateStudioFormatBadge();
+        saveSettingsDebounced();
+    });
+
+    $('#nig_text_profile').on('change', function() {
+        getSettings().text_profile_id = $(this).val();
+        updateTextProfileDropdown();
+        addRuntimeLog('info', 'Text AI changed', { model: getTextModelLabel() });
         saveSettingsDebounced();
     });
 

@@ -24,7 +24,7 @@ import {
     renderStudioArtistsList,
     updateStudioCharactersList,
 } from './studio.js';
-import { fetchSummarizerModelsFromAPI, updateSummarizerModelListToggleButton } from './summarizer-models.js';
+import { fetchSummarizerModelsFromAPI, updateSummarizerModelListToggleButton, updateTextProfileDropdown } from './summarizer-models.js';
 
 export async function loadSettings() {
     const s = ensureSettings();
@@ -42,6 +42,7 @@ export async function loadSettings() {
     $('#nig_message_depth').val(s.message_depth);
     $('#nig_message_depth_value').text(s.message_depth);
     $('#nig_system_instruction').val(s.system_instruction);
+    updateTextProfileDropdown();
     $('#nig_summarizer_model').val(s.summarizer_model);
     $('#nig_summarizer_system_prompt_template').val(
         (typeof s.summarizer_system_prompt_template === 'string' && s.summarizer_system_prompt_template.trim().length > 0)

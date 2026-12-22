@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -120,6 +121,19 @@ async function startServer() {
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings));
 }
 
+/** A chat service for connection profiles. The host's server calls it, so it needs a real address. */
+const chatRequests = [];
+const chatService = http.createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    if (body) chatRequests.push(JSON.parse(body));
+    const isBroken = body.includes('broken-model');
+    response.writeHead(isBroken ? 400 : 200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(isBroken
+        ? { error: { message: 'This model is retired' } }
+        : { choices: [{ message: { role: 'assistant', content: 'a cat, painted by the profile' } }] }));
+});
+
 /** Answers for the image providers. Everything else outside this computer is blocked. */
 async function answerExternalRequest(route) {
     const request = route.request();
@@ -177,6 +191,7 @@ async function openPage(viewport) {
 }
 
 async function shutDown() {
+    chatService.close();
     await browser?.close();
     if (server && server.exitCode === null) {
         const stopped = new Promise(resolve => server.once('exit', resolve));
@@ -255,10 +270,57 @@ test('Studio makes an image with every provider', async (t) => {
     }
 });
 
+test('Enhance uses a connection profile', async () => {
+    await new Promise(resolve => chatService.listen(0, '127.0.0.1', resolve));
+    const enhance = (id) => page.evaluate(async (id) => {
+        $('#nig_text_profile').val(id).trigger('change');
+        $('#nig_studio_prompt').val('a cat').trigger('input');
+        $('#toast-container').empty();
+        $('#nig_studio_enhance_btn').trigger('click');
+        while ($('#nig_studio_enhance_btn').hasClass('nig_btn_disabled')) await new Promise(resolve => setTimeout(resolve, 50));
+        return { prompt: $('#nig_studio_prompt').val(), toast: $('#toast-container').text() };
+    }, id);
+
+    const options = await page.evaluate(async (url) => {
+        const { extensionSettings, eventSource, eventTypes } = window.SillyTavern.getContext();
+        const profile = { mode: 'cc', api: 'custom', 'api-url': url };
+        extensionSettings.connectionManager.profiles.push(
+            { ...profile, id: 'good', name: 'Writer', model: 'writer-model' },
+            { ...profile, id: 'broken', name: 'Old one', model: 'broken-model' },
+            { ...profile, id: 'unknown', name: 'Unknown', api: 'no-such-api' },
+        );
+        await eventSource.emit(eventTypes.CONNECTION_PROFILE_CREATED, extensionSettings.connectionManager.profiles[0]);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        return $('#nig_text_profile option').get().map(option => option.value);
+    }, `http://127.0.0.1:${chatService.address().port}/v1`);
+    assert.deepEqual(options, ['', 'good', 'broken']);
+
+    assert.equal((await enhance('good')).prompt, 'a cat, painted by the profile');
+    assert.equal(chatRequests.at(-1).model, 'writer-model');
+    assert.deepEqual(chatRequests.at(-1).messages.map(message => message.role), ['system', 'user']);
+
+    const failed = await enhance('broken');
+    assert.equal(failed.prompt, 'a cat');
+    assert.match(failed.toast, /Profile: Old one: .*\S/);
+    console.log(`Error shown for a failing profile: ${failed.toast}`);
+
+    // A deleted profile stops with a message. It must not quietly use another service.
+    const count = chatRequests.length;
+    await page.evaluate(async () => {
+        const { extensionSettings, eventSource, eventTypes } = window.SillyTavern.getContext();
+        const [profile] = extensionSettings.connectionManager.profiles.splice(1, 1);
+        await eventSource.emit(eventTypes.CONNECTION_PROFILE_DELETED, profile);
+    });
+    assert.match((await enhance('broken')).toast, /not available/);
+    assert.equal(chatRequests.length, count);
+
+    await page.evaluate(() => $('#nig_text_profile').val('good').trigger('change'));
+});
+
 test('settings are saved', async () => {
     await until(() => {
-        const { provider, model, api_keys: keys } = readSettings();
-        return provider === 'custom' && model === 'local-model' && keys.custom === 'test-key';
+        const { provider, model, api_keys: keys, text_profile_id: profile } = readSettings();
+        return profile === 'good' && provider === 'custom' && model === 'local-model' && keys.custom === 'test-key';
     }, 'the settings file');
 });
 

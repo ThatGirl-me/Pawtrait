@@ -25,6 +25,7 @@ export const defaultSettings = {
     // Summarizer Settings
     auto_summarize: false,
     summarizer_model: 'deepseek-chat-cheaper',
+    text_profile_id: '', // Connection profile for text requests. Empty: use the image provider.
     summarizer_system_prompt_template: `You are an image prompt generator for AI art.
 
 CHARACTER APPEARANCES (COPY THESE EXACTLY - do not paraphrase or change details):

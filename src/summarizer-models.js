@@ -1,6 +1,7 @@
 /** The summarizer model dropdown. */
 
 import { saveSettingsDebounced } from './host.js';
+import { getTextProfiles } from './chat-request.js';
 import { addRuntimeLog } from './logs.js';
 import { getActiveProvider } from './providers/index.js';
 import { getModelList } from './providers/request.js';
@@ -10,6 +11,23 @@ import { escapeHtml, hasOption } from './util.js';
 let cachedChatModels = []; // Cache for chat/summarizer models
 const SUMMARIZER_RECOMMENDED_COUNT = 5;
 let summarizerModelListMode = 'recommended'; // 'recommended' | 'all'
+
+/** Lists the connection profiles, and hides the model field while one is chosen because it brings its own model. */
+export function updateTextProfileDropdown() {
+    const profiles = getTextProfiles();
+    const { text_profile_id: chosen } = getSettings();
+    const options = [
+        ['', 'Same as image provider'],
+        ...profiles.map(({ id, name, model }) => [id, `Profile: ${name}${model ? ` (${model})` : ''}`]),
+    ];
+    // Keep a missing profile visible, so text requests do not move to another service unnoticed.
+    if (chosen && !profiles.some(({ id }) => id === chosen)) options.push([chosen, 'Profile not available']);
+
+    $('#nig_text_profile')
+        .html(options.map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join(''))
+        .val(chosen);
+    $('#nig_summarizer_model_field').toggle(!chosen);
+}
 
 export function updateSummarizerModelListToggleButton() {
     const btn = $('#nig_toggle_summarizer_models_btn');
