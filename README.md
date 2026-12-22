@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v1.0.3-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v2.0.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,42 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v1.0.3
+### 🆕 What’s New — v2.0.0
+
+Everything from v1.4.0 to v1.7.0 below, released together: direct NovelAI, newer OpenRouter and NanoGPT image APIs, a gallery stored as files, and many fixes. Pawtrait is now tested automatically with SillyBunny's staging branch and SillyTavern's release version.
+
+### Earlier — v1.7.0
+
+- **Gallery images are now files** in `user/images/pawtrait-gallery` instead of being stored inside your settings, which keeps settings small and saving fast.
+- Your existing gallery moves over by itself the first time you load this version. An image only leaves your settings once its file is confirmed complete, and an interrupted move carries on next time.
+- Deleting a gallery image, or Clear All, also deletes its file. Images in your chats are separate copies and stay.
+- The gallery still lists the newest 50 images. Files of older ones now stay in the folder.
+
+### Earlier — v1.6.0
+
+- **OpenRouter and NanoGPT now use their newer image APIs.** On OpenRouter this adds many models that never showed up before, such as FLUX, Seedream, Recraft and Qwen.
+- For both, the ratios, sizes and number of reference images come from the provider's own model list instead of guesses. Press **Fetch Models** if a new model is missing.
+- When a model offers exact pixel sizes, only the sizes that fit the chosen aspect ratio are shown.
+- Upscalers, background removers and vector (SVG) models are hidden, because they need no prompt or make files SillyTavern cannot store.
+- Negative prompt is hidden on OpenRouter, because its image API does not take one.
+- 21:9 now works. It used to turn into 1:1 on Gemini models.
+
+### Earlier — v1.5.0
+
+- Error messages now name the provider and the reason, and show what the model said when it answers with text instead of an image.
+- More image reply formats are understood on every provider.
+- Behind the scenes, the code is split into small files, one per provider.
+
+### Earlier — v1.4.0
+
+- **NovelAI, directly:** V5, V4.5, V4 and V3 models, with separate character prompts, negative prompt, steps, guidance, sampler and seed. See [NovelAI](#-novelai) below.
+- **Security fix:** prompts and names can no longer run code in the gallery or popups.
+- The 🐾 button now also appears on your own messages and on older messages you load.
+- Studio prompts are kept after a reload, and Fetch Models says whether it worked.
+- 1K/2K/4K sizes now work on current Gemini image models (3 Pro, 3.1 Flash, Nano Banana 2.1 and 3).
+- Images are saved with the right file type, and the Pollinations key is no longer part of the web address.
+
+### Earlier — v1.0.3
 
 Pawtrait v1.0.3 brings more control, more clarity, and more prompt magic ✨
 
@@ -82,6 +117,7 @@ Providers supported:
 - NanoGPT
 - OpenRouter
 - LinkAPI.ai
+- NovelAI
 - Pollinations.ai
 - Custom OpenAI-compatible endpoints
 
@@ -96,7 +132,7 @@ Providers supported:
 3. Click Install Extension
 4. Paste:
 
-https://github.com/ThatGirl-me/Pawtrait
+https://github.com/Cheesedozer/Pawtrait-API-Endpoint-fix
 
 5. Reload
 
@@ -145,6 +181,8 @@ Then:
 - Browse all generated images
 - View fullscreen
 - Delete individual or clear all
+- Files are in `user/images/pawtrait-gallery`. SillyTavern's clean-up tool (Data Maid) lists them as unused because it only checks chats, so skip that folder there.
+- Versions before 1.7.0 cannot show these images, but the files stay in the folder.
 
 
 ---
@@ -170,9 +208,22 @@ Perfect for:
 
 ---
 
+### 🎨 NovelAI
+
+1. In NovelAI, open **User Settings → Account** and get a **Persistent API Token**.
+2. In Pawtrait, choose **NovelAI** as the provider, paste the token and click **Fetch Models**.
+
+- Write `scene | girl, red hair | boy, blue coat` to give each character their own prompt (V4 and newer; up to 6 characters, or 22 on V5).
+- Every size Pawtrait offers is one megapixel or less. More than 28 steps costs Anlas, and V5 also has a usage limit on Opus.
+- Outside Studio there is no negative prompt box, so a short standard one is used.
+- Reference images are not supported yet.
+- Summarize and Enhance use NovelAI’s own text models with the same token.
+
+---
+
 ### 🔐 Privacy
 
-- API keys stay local to SillyTavern’s settings
+- API keys are saved as plain text in your SillyTavern settings file, so don’t share that file
 - Requests go only to your selected provider
 - Just paws & pixels 🐾
 
@@ -219,3 +270,27 @@ Made by ThatGirl / Puppy
 For storytellers, dreamers, and soft girls with messy imaginations 🐾✨
 
 “Made with paws and spite.”
+
+---
+
+### 🛠️ For developers
+
+There is no build step. `index.js` starts the extension, and the rest is in `src/`:
+
+- `src/catalog.js`: reads what each OpenRouter and NanoGPT model accepts from their model lists.
+- `src/gallery.js`: the gallery and its files.
+- `src/providers/`: one file per provider. `index.js` there explains how to add one.
+- `src/image-request.js`: builds the request that every provider receives.
+- `src/host.js`: everything imported from SillyTavern or SillyBunny.
+
+Tests need Node 22.15 or newer. None of them needs an API key or makes a paid request.
+
+| What it checks | Command |
+| - | - |
+| Pawtrait's own code | `node --test "tests/*.test.mjs"` |
+| Loading and making images inside a real SillyBunny or SillyTavern | `HOST_DIR=../SillyBunny node --test tests/host/load.mjs` |
+| Today's OpenRouter and NanoGPT model lists | `node --test tests/live/model-lists.mjs` |
+
+The second one needs a SillyBunny or SillyTavern folder with its packages installed, plus Playwright: `npm install --no-save playwright && npx playwright install chromium`. It uses a temporary data folder, so your chats and settings are not touched.
+
+GitHub runs the first two on every push, with SillyBunny's staging branch and SillyTavern's release branch, and all three every Monday (`.github/workflows/tests.yml`).

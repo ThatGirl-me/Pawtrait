@@ -1,0 +1,85 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Mondays: catches changes in SillyBunny, SillyTavern and the providers' model lists.
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test "tests/*.test.mjs"
+
+  model-lists:
+    name: Live model lists
+    # Not on pushes, so a provider outage does not mark a good change as broken.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/live/model-lists.mjs
+
+  host:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SillyBunny staging
+            repository: SillyBunnyTeam/SillyBunny
+            ref: staging
+          - name: SillyTavern release
+            repository: SillyTavern/SillyTavern
+            ref: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pawtrait
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ${{ matrix.name }}
+        working-directory: host
+        run: npm ci --no-audit --no-fund
+      - name: Install the browser
+        working-directory: pawtrait
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Run Pawtrait in ${{ matrix.name }}
+        working-directory: pawtrait
+        env:
+          HOST_DIR: ../host
+        run: node --test tests/host/load.mjs
+      - name: Keep screenshots of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-${{ matrix.ref }}
+          path: pawtrait/test-screenshots
+          if-no-files-found: ignore
