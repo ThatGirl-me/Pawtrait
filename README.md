@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v2.2.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v2.3.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,16 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v2.2.0
+### 🆕 What’s New — v2.3.0
+
+- **New instructions for Summarize, Enhance and Write it for me**, based on what OpenAI, Google, Black Forest Labs, Qwen and NovelAI recommend today. They pick one clear moment, show only who is there, and use only what a camera would see from a character card.
+- **Prompts now fit your image model.** Most models get sentences, SDXL and anime models get tags, and each NovelAI version gets its own layout, quality tags and negative prompt. If the guess is wrong, change it in Settings → Text AI → Prompt style.
+- Character descriptions no longer push your own words out of a long prompt, and are not added again after Enhance.
+- With several messages, Summarize now knows who said what, and keeps the newest text when it has to shorten.
+- **Did you write your own instructions? They stay.** Only untouched ones were replaced. To try the new ones, press Reset instructions.
+- The standard style is now "Detailed illustration." and the standard longest prompt is 3000 characters, unless you had changed them.
+
+### Earlier — v2.2.0
 
 - **New look: Sketchbook.** Paper, tape and pencil lines, with a day and a night version that follow your app. Prefer your app's own colors? Choose Settings → Look → Match my app.
 - **Open big:** Pawtrait can fill a large window, with the picture on one side and the controls on the other. The button is in the panel, and Pawtrait is also in the magic wand menu next to the chat box.
@@ -299,6 +308,7 @@ There is no build step. `index.js` starts the extension, and the rest is in `src
 
 - `src/catalog.js`: reads what each OpenRouter and NanoGPT model accepts from their model lists.
 - `src/gallery.js`: the gallery and its files.
+- `src/prompts.js`: every instruction for text models, and what each kind of image model wants to read, with sources.
 - `src/panel.js` and `src/studio.js`: the panel, the large window and the Create tab.
 - `style.css`: the colors are at the top, once for each look.
 - `fonts/`: Gaegu and Nunito, included so that nothing loads from another website. Both use the SIL Open Font License, which is in the same folder.

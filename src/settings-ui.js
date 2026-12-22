@@ -17,6 +17,7 @@ import {
     updateStudioFormatBadge,
 } from './models-ui.js';
 import { applyLook, updatePanelStatus } from './panel.js';
+import { getPromptTemplate } from './prompts.js';
 import { getActiveProvider } from './providers/index.js';
 import { defaultSettings, ensureSettings, getCurrentApiKey } from './settings.js';
 import {
@@ -48,11 +49,8 @@ export async function loadSettings() {
     $('#nig_system_instruction').val(s.system_instruction);
     updateTextProfileDropdown();
     $('#nig_summarizer_model').val(s.summarizer_model);
-    $('#nig_summarizer_system_prompt_template').val(
-        (typeof s.summarizer_system_prompt_template === 'string' && s.summarizer_system_prompt_template.trim().length > 0)
-            ? s.summarizer_system_prompt_template
-            : defaultSettings.summarizer_system_prompt_template
-    );
+    $('#nig_summarizer_system_prompt_template').val(getPromptTemplate('summarizer_system_prompt_template'));
+    $('#nig_prompt_format').val(s.prompt_format);
     $('#nig_auto_summarize').prop('checked', s.auto_summarize);
     updateSummarizerModelListToggleButton();
     $('#nig_log_autoscroll').prop('checked', s.log_autoscroll !== false);
@@ -98,7 +96,7 @@ export async function loadSettings() {
     $('#nig_studio_image_size').val(s.studio_image_size || '1K');
     $('#nig_studio_style_prefix').val(s.studio_style_prefix ?? defaultSettings.studio_style_prefix);
     renderStudioArtistsList();
-    $('#nig_studio_max_prompt_length').val(s.studio_max_prompt_length || 1000);
+    $('#nig_studio_max_prompt_length').val(s.studio_max_prompt_length);
     $('#nig_studio_include_descriptions').prop('checked', s.studio_include_descriptions !== false);
     $('#nig_studio_use_avatars').prop('checked', !!s.studio_use_avatars);
     $('#nig_studio_steps').val(s.studio_steps || 28);
@@ -113,8 +111,8 @@ export async function loadSettings() {
     $('#nig_studio_include_persona').prop('checked', s.studio_include_persona !== false);
     refreshStudioPeople();
     showNewestStudioPicture();
-    $('#nig_studio_enhance_system_prompt').val(s.studio_enhance_system_prompt || defaultSettings.studio_enhance_system_prompt);
-    $('#nig_studio_enhance_system_prompt_nai').val(s.studio_enhance_system_prompt_nai || defaultSettings.studio_enhance_system_prompt_nai);
+    $('#nig_studio_enhance_system_prompt').val(getPromptTemplate('studio_enhance_system_prompt'));
+    $('#nig_studio_enhance_system_prompt_nai').val(getPromptTemplate('studio_enhance_system_prompt_nai'));
     $('#nig_studio_enhance_length').val(s.studio_enhance_length || 'detailed');
 
     updateModelInfo();

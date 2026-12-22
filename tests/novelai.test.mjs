@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './setup.mjs';
 
-const { buildNovelAIRequest, novelai, splitCharacterPrompts, NOVELAI_DEFAULT_NEGATIVE } = await import('../src/providers/novelai.js');
+const { buildNovelAIRequest, novelai, splitCharacterPrompts, getNovelAIPromptFacts } = await import('../src/providers/novelai.js');
 
 const size = { width: 832, height: 1216 };
 const build = (extra = {}) => buildNovelAIRequest({ model: 'nai-diffusion-4-5-full', prompt: '1girl, forest | girl, red hair', ...extra }, size);
@@ -44,7 +44,7 @@ test('defaults: V5 params version, random seed, unsupported sampler, negative pr
     assert.equal(parameters.params_version, 4);
     assert.equal(parameters.sampler, 'k_euler_ancestral');
     assert.ok(Number.isInteger(parameters.seed) && parameters.seed >= 0);
-    assert.equal(parameters.negative_prompt, NOVELAI_DEFAULT_NEGATIVE);
+    assert.equal(parameters.negative_prompt, getNovelAIPromptFacts('nai-diffusion-5-full').negative);
     assert.equal(build({ negative_prompt: '' }).parameters.negative_prompt, '');
 });
 

@@ -1,6 +1,6 @@
 /** The Create tab, called Studio in the code and in saved settings. */
 
-import { getAvatarPath, getBase64Async, getContext, power_user, saveSettingsDebounced, user_avatar } from './host.js';
+import { getAvatarPath, getBase64Async, getContext, name1, power_user, saveSettingsDebounced, user_avatar } from './host.js';
 import {
     getAvailableCharacters,
     getCharacterAvatarByName,
@@ -14,9 +14,18 @@ import { addToGallery, getGalleryImageSrc, viewGalleryImage } from './gallery.js
 import { normalizeAspectRatioValue } from './image-options.js';
 import { buildImageRequest, sendImageRequest } from './image-request.js';
 import { addRuntimeLog } from './logs.js';
-import { getEffectiveAspectRatioForModel, getModelRuntimeProfile, getStudioEnhanceFormat } from './model-profile.js';
+import { getEffectiveAspectRatioForModel, getModelRuntimeProfile, getPromptFormat } from './model-profile.js';
 import { updateStudioControlVisibility } from './models-ui.js';
-import { isNovelAIV5 } from './providers/novelai.js';
+import {
+    buildEnhanceRequest,
+    buildNegativeRequest,
+    builtInPrompts,
+    cleanPromptAnswer,
+    describePerson,
+    fitDescriptions,
+    readEnhanceAnswer,
+    savePromptTemplate,
+} from './prompts.js';
 import { defaultSettings, extensionName, getCurrentApiKey, getSettings } from './settings.js';
 import { cleanText, escapeHtml, hasOption } from './util.js';
 
@@ -161,7 +170,7 @@ function formatStudioArtistTags() {
     const artists = Array.isArray(settings.studio_artists) ? settings.studio_artists : [];
     if (artists.length === 0) return '';
 
-    const format = getStudioEnhanceFormat();
+    const format = getPromptFormat();
 
     if (format === 'nai') {
         return artists.map(a => `artist:${a.toLowerCase()}`).join(', ');
@@ -235,6 +244,26 @@ async function getStudioPersonaAvatar(personaKey) {
     }
 }
 
+/** Everyone switched on in the row of faces, with the text that describes them. */
+function getStudioPeople() {
+    const settings = getSettings();
+    const userName = (power_user.personas || {})[settings.studio_selected_persona] || name1 || 'User';
+    const people = (settings.studio_selected_characters || []).map(name => (
+        { name, description: getEffectiveCharacterDescriptionForStudio(name) }
+    ));
+    if (settings.studio_include_persona && settings.studio_selected_persona) {
+        people.push({ name: userName, description: getStudioPersonaDescription(settings.studio_selected_persona), isPersona: true });
+    }
+    return people.filter(({ description }) => description)
+        .map(person => ({ ...person, text: describePerson(person.name, person.description, userName) }));
+}
+
+/** Whether the prompt is what Enhance wrote, perhaps with small edits. Then it describes the people already. */
+function isStillEnhanced(prompt) {
+    const text = getSettings().studio_enhanced?.text;
+    return !!text && (prompt.includes(text.slice(0, 40)) || prompt.includes(text.slice(-40)));
+}
+
 async function enhanceStudioPrompt() {
     const settings = getSettings();
     const rawPrompt = $('#nig_studio_prompt').val().trim();
@@ -253,141 +282,29 @@ async function enhanceStudioPrompt() {
     btn.addClass('nig_btn_disabled').find('i').removeClass('fa-wand-magic-sparkles').addClass('fa-spinner fa-spin');
 
     try {
-        // Build character context
-        const characterLines = [];
-        if (Array.isArray(settings.studio_selected_characters)) {
-            for (const charName of settings.studio_selected_characters) {
-                const desc = getEffectiveCharacterDescriptionForStudio(charName);
-                if (desc) characterLines.push(`${charName}: ${desc}`);
-            }
+        const people = getStudioPeople();
+        const request = buildEnhanceRequest(rawPrompt, {
+            people: people.map(({ text }) => text),
+            style: settings.studio_style_prefix,
+            artists: formatStudioArtistTags(),
+        });
+        addRuntimeLog('info', 'Studio prompt enhancement started', {
+            model: getTextModelLabel(),
+            format: getPromptFormat(),
+            length: settings.studio_enhance_length,
+            people: people.map(({ name }) => name),
+            ...request,
+        });
+
+        const { prompt, negative } = readEnhanceAnswer(await askTextModel(request));
+        $('#nig_studio_prompt').val(prompt).trigger('input');
+        settings.studio_enhanced = { text: prompt, people: people.map(({ name }) => name) };
+        saveSettingsDebounced();
+        if (negative && $('#nig_studio_negative_section').css('display') !== 'none') {
+            $('#nig_studio_negative_prompt').val(negative).trigger('input');
         }
-        // Include persona description in character context
-        if (settings.studio_include_persona && settings.studio_selected_persona) {
-            const personaDesc = getStudioPersonaDescription(settings.studio_selected_persona);
-            if (personaDesc) {
-                const personaName = (power_user.personas || {})[settings.studio_selected_persona] || 'User';
-                characterLines.push(`${personaName} (Your persona): ${personaDesc}`);
-            }
-        }
-
-        const enhanceFormat = getStudioEnhanceFormat();
-
-        if (enhanceFormat === 'nai') {
-            // NAI Diffusion structured format path
-            let systemPrompt = settings.studio_enhance_system_prompt_nai || defaultSettings.studio_enhance_system_prompt_nai;
-
-            if (characterLines.length > 0) {
-                systemPrompt = systemPrompt
-                    .replace('{{#if CHARACTERS}}', '')
-                    .replace('{{/if}}', '')
-                    .replace('{{CHARACTERS}}', characterLines.join('\n\n'));
-            } else {
-                systemPrompt = systemPrompt.replace(/\{\{#if CHARACTERS\}\}[\s\S]*?\{\{\/if\}\}/g, '');
-            }
-
-            let userContent = rawPrompt;
-            if (settings.studio_enhance_length === 'concise') {
-                userContent += '\n\nOutput mode: CONCISE — Focus on the 10-15 most visually distinctive traits per character. Keep the total prompt under ~350 T5 tokens.';
-            } else {
-                userContent += '\n\nOutput mode: DETAILED — Include every UNIQUE character trait. However, express each trait only ONCE using the most precise tag or short phrase. Do not create redundant tags. Stay within ~480 T5 tokens total.';
-            }
-
-            if (isNovelAIV5(settings.model)) {
-                userContent += '\n\nTarget model: NovelAI Diffusion V5. The V4.5 format rules apply, with these changes: natural language is understood better, so prefer clear sentences for poses, interactions and layout; the base prompt has room for about 700 tokens; end the base prompt with "very aesthetic, masterpiece, no text".';
-            }
-
-            const naiArtistStr = formatStudioArtistTags();
-            if (naiArtistStr) {
-                userContent += `\n\nArtist/Style: ${naiArtistStr}\nIMPORTANT: Incorporate this artist style into the prompt using the exact formatting provided above. Place artist tags in the base prompt's style/medium section.`;
-            }
-
-            addRuntimeLog('info', 'Studio prompt enhancement started', {
-                model: getTextModelLabel(),
-                inputLength: rawPrompt.length,
-                characterCount: characterLines.length,
-                enhanceFormat: 'nai',
-                enhanceLength: settings.studio_enhance_length || 'detailed',
-                artists: naiArtistStr || '(none)',
-            });
-
-            const rawResponse = await askTextModel({ system: systemPrompt, user: userContent, maxTokens: 2000, temperature: 0.4 });
-
-            // Try JSON parse
-            let parsed = null;
-            try {
-                const cleaned = rawResponse.replace(/^\s*```(?:json)?\s*\n?|\n?\s*```\s*$/g, '');
-                parsed = JSON.parse(cleaned);
-            } catch (e) {
-                addRuntimeLog('warn', 'NAI enhance JSON parse failed, using raw text', { error: e.message, preview: rawResponse.substring(0, 200) });
-                toastr.warning('AI returned non-JSON response. Using raw text as prompt.', 'Pawtrait');
-                $('#nig_studio_prompt').val(rawResponse).trigger('input');
-                return;
-            }
-
-            if (parsed.prompt) {
-                $('#nig_studio_prompt').val(parsed.prompt).trigger('input');
-            }
-            if (parsed.negative_prompt && $('#nig_studio_negative_section').is(':visible')) {
-                $('#nig_studio_negative_prompt').val(parsed.negative_prompt).trigger('input');
-            }
-
-            addRuntimeLog('info', 'Studio prompt enhanced (NAI format)', {
-                outputLength: (parsed.prompt || '').length,
-                negativeLength: (parsed.negative_prompt || '').length,
-                notes: parsed.notes || '',
-                preview: (parsed.prompt || '').substring(0, 200),
-            });
-            toastr.success('Prompt enhanced! Check runtime logs for notes.', 'Pawtrait');
-
-        } else {
-            // Tags / Natural language path
-            let systemPrompt = settings.studio_enhance_system_prompt || defaultSettings.studio_enhance_system_prompt;
-
-            if (characterLines.length > 0) {
-                systemPrompt = systemPrompt
-                    .replace('{{#if CHARACTERS}}', '')
-                    .replace('{{/if}}', '')
-                    .replace('{{CHARACTERS}}', characterLines.join('\n\n'));
-            } else {
-                systemPrompt = systemPrompt.replace(/\{\{#if CHARACTERS\}\}[\s\S]*?\{\{\/if\}\}/g, '');
-            }
-
-            let userContent = rawPrompt;
-            if (settings.studio_enhance_length === 'concise') {
-                userContent += '\n\nOutput mode: CONCISE — Keep the output to 2-4 sentences. Summarize character appearance briefly, focusing on the most distinctive traits.';
-            } else {
-                userContent += '\n\nOutput mode: DETAILED — Include every character trait listed. Do not abbreviate or omit any physical details. Length is not a constraint.';
-            }
-
-            if (enhanceFormat === 'tags') {
-                userContent += '\n\nOutput format: Use a HYBRID format — start with 1-2 short prose sentences establishing the overall scene and composition, then follow with Danbooru-style tags (comma-separated, lowercase, tag-first structure) for character details, style, and quality tags. Example structure:\n[Short prose scene description]. [Character name], [gender tag], [species/body tags], [hair tags], [eye tags], [clothing tags], [expression tags], [pose tags], [background tags], [style/quality tags]\nDo NOT write long natural language paragraphs. Character traits should be converted to tag format.';
-            } else {
-                userContent += '\n\nOutput format: Use flowing natural language descriptions. Write in detailed prose paragraphs describing the character and scene. Do NOT use comma-separated tags or Danbooru tag format.';
-            }
-
-            const artistStr = formatStudioArtistTags();
-            if (artistStr) {
-                userContent += `\n\nArtist/Style: ${artistStr}\nIMPORTANT: Incorporate this artist style into the prompt using the exact formatting provided above. Place artist tags in the base prompt's style/medium section.`;
-            }
-
-            addRuntimeLog('info', 'Studio prompt enhancement started', {
-                model: getTextModelLabel(),
-                inputLength: rawPrompt.length,
-                characterCount: characterLines.length,
-                enhanceFormat: enhanceFormat,
-                artists: artistStr || '(none)',
-                enhanceLength: settings.studio_enhance_length || 'detailed',
-            });
-
-            const enhanced = await askTextModel({ system: systemPrompt, user: userContent, maxTokens: 1500, temperature: 0.4 });
-
-            $('#nig_studio_prompt').val(enhanced).trigger('input');
-            addRuntimeLog('info', 'Studio prompt enhanced', {
-                outputLength: enhanced.length,
-                preview: enhanced.substring(0, 200),
-            });
-            toastr.success('Prompt enhanced!', 'Pawtrait');
-        }
+        addRuntimeLog('info', 'Studio prompt enhanced', { prompt, negative });
+        toastr.success('Prompt enhanced!', 'Pawtrait');
     } catch (error) {
         console.error(`[${extensionName}] Enhance error:`, error);
         addRuntimeLog('error', 'Studio prompt enhancement failed', { error });
@@ -414,28 +331,12 @@ async function autoGenerateNegativePrompt() {
     btn.addClass('nig_btn_disabled').find('i').removeClass('fa-wand-magic-sparkles').addClass('fa-spinner fa-spin');
 
     try {
-        const characterLines = [];
-        if (Array.isArray(settings.studio_selected_characters)) {
-            for (const charName of settings.studio_selected_characters) {
-                const desc = getEffectiveCharacterDescriptionForStudio(charName);
-                if (desc) characterLines.push(`${charName}: ${desc}`);
-            }
-        }
-
-        const enhanceFormat = getStudioEnhanceFormat();
-        const systemPrompt = enhanceFormat === 'nai'
-            ? (settings.studio_negative_prompt_system_nai || defaultSettings.studio_negative_prompt_system_nai)
-            : (settings.studio_negative_prompt_system || defaultSettings.studio_negative_prompt_system);
-        const userContent = characterLines.length > 0
-            ? `Positive prompt: ${positivePrompt}\n\nCharacters in scene:\n${characterLines.join('\n')}`
-            : `Positive prompt: ${positivePrompt}`;
-
         addRuntimeLog('info', 'Auto negative prompt started', {
             model: getTextModelLabel(),
             promptLength: positivePrompt.length,
         });
 
-        const negative = await askTextModel({ system: systemPrompt, user: userContent, maxTokens: 500, temperature: 0.3 });
+        const negative = cleanPromptAnswer(await askTextModel(buildNegativeRequest(positivePrompt)));
 
         $('#nig_studio_negative_prompt').val(negative).trigger('input');
         addRuntimeLog('info', 'Auto negative prompt generated', {
@@ -478,13 +379,13 @@ async function generateStudioImage() {
         // Assemble prompt
         const promptParts = [];
         const hasNaiPipeSyntax = userPrompt.includes('|');
+        const format = getPromptFormat();
+        const isEnhanced = isStillEnhanced(userPrompt);
 
-        if (settings.studio_style_prefix && !hasNaiPipeSyntax) {
+        // With NovelAI, Enhance has already worked the style into the prompt.
+        const hasStyle = hasNaiPipeSyntax || (format === 'nai' && isEnhanced);
+        if (settings.studio_style_prefix && !hasStyle) {
             promptParts.push(settings.studio_style_prefix);
-        }
-
-        if (hasNaiPipeSyntax) {
-            addRuntimeLog('info', 'Skipping style prefix — NAI pipe syntax detected in prompt');
         }
 
         // Add artist tags to generation prompt
@@ -497,7 +398,7 @@ async function generateStudioImage() {
                 let baseSection = finalUserPrompt.substring(0, pipeIdx);
                 const rest = finalUserPrompt.substring(pipeIdx);
                 // Insert before quality tags if found, otherwise append to base
-                const qualityMatch = baseSection.match(/,\s*(best quality|very aesthetic|absurdres)/i);
+                const qualityMatch = baseSection.match(/,\s*(location|no text|masterpiece|best quality|amazing quality|very aesthetic|absurdres|\{best quality)/i);
                 if (qualityMatch) {
                     const insertPos = baseSection.indexOf(qualityMatch[0]);
                     baseSection = baseSection.substring(0, insertPos) + ', ' + genArtistStr + qualityMatch[0] + baseSection.substring(insertPos + qualityMatch[0].length);
@@ -513,32 +414,23 @@ async function generateStudioImage() {
             }
         }
 
-        // Add character descriptions if enabled (skip for NAI — descriptions go through enhancer instead)
-        const genFormat = getStudioEnhanceFormat();
-        if (genFormat !== 'nai' && settings.studio_include_descriptions && Array.isArray(settings.studio_selected_characters) && settings.studio_selected_characters.length > 0) {
-            const descParts = [];
-            for (const charName of settings.studio_selected_characters) {
-                const desc = getEffectiveCharacterDescriptionForStudio(charName);
-                if (desc) descParts.push(`${charName}: ${desc}`);
-            }
-            if (descParts.length > 0) {
-                promptParts.push(`Characters:\n${descParts.join('\n')}`);
-            }
-        }
-
-        // Add persona description if enabled (skip for NAI)
-        if (genFormat !== 'nai' && settings.studio_include_persona && settings.studio_selected_persona) {
-            const personaDesc = getStudioPersonaDescription(settings.studio_selected_persona);
-            if (personaDesc) {
-                const personaName = (power_user.personas || {})[settings.studio_selected_persona] || 'User';
-                promptParts.push(`${personaName} (You): ${personaDesc}`);
-            }
-        }
-
         promptParts.push(finalUserPrompt);
-
         let finalPrompt = promptParts.join('\n\n');
-        const maxLen = settings.studio_max_prompt_length || 1000;
+        const maxLen = settings.studio_max_prompt_length || defaultSettings.studio_max_prompt_length;
+
+        // Descriptions come last and only get the room that is left, so they never push out the request itself.
+        // NovelAI needs them as tags, which only Enhance can do.
+        if (format !== 'nai') {
+            const alreadyDescribed = isEnhanced ? settings.studio_enhanced.people : [];
+            const missing = getStudioPeople()
+                .filter(({ isPersona }) => isPersona || settings.studio_include_descriptions)
+                .filter(({ name }) => !alreadyDescribed.includes(name));
+            const heading = '\n\nCharacters:\n';
+            const { descriptions, isCut } = fitDescriptions(missing.map(({ text }) => text), maxLen - finalPrompt.length - heading.length);
+            if (descriptions.length > 0) finalPrompt += heading + descriptions.join('\n');
+            if (isCut) toastr.info('Character descriptions were shortened to fit. Enhance picks out what matters.', 'Pawtrait');
+        }
+
         if (finalPrompt.length > maxLen) {
             finalPrompt = finalPrompt.substring(0, maxLen - 3) + '...';
             toastr.warning(`Prompt was cut to ${maxLen} characters. Raise Longest prompt to send all of it.`, 'Pawtrait');
@@ -771,12 +663,12 @@ export function bindStudioEvents() {
     });
 
     $('#nig_studio_max_prompt_length').on('change', function() {
-        getSettings().studio_max_prompt_length = Number($(this).val()) || 1000;
+        getSettings().studio_max_prompt_length = Number($(this).val()) || defaultSettings.studio_max_prompt_length;
         saveSettingsDebounced();
     });
 
     $('#nig_studio_enhance_system_prompt').on('input', function() {
-        getSettings().studio_enhance_system_prompt = $(this).val();
+        savePromptTemplate('studio_enhance_system_prompt', $(this).val());
         saveSettingsDebounced();
     });
 
@@ -786,20 +678,20 @@ export function bindStudioEvents() {
     });
 
     $('#nig_studio_reset_enhance_prompt').on('click', function() {
-        getSettings().studio_enhance_system_prompt = defaultSettings.studio_enhance_system_prompt;
-        $('#nig_studio_enhance_system_prompt').val(defaultSettings.studio_enhance_system_prompt);
+        getSettings().studio_enhance_system_prompt = '';
+        $('#nig_studio_enhance_system_prompt').val(builtInPrompts.studio_enhance_system_prompt);
         saveSettingsDebounced();
         toastr.info('Enhance prompt reset to default.', 'Pawtrait');
     });
 
     $('#nig_studio_enhance_system_prompt_nai').on('input', function() {
-        getSettings().studio_enhance_system_prompt_nai = $(this).val();
+        savePromptTemplate('studio_enhance_system_prompt_nai', $(this).val());
         saveSettingsDebounced();
     });
 
     $('#nig_studio_reset_nai_enhance_prompt').on('click', function() {
-        getSettings().studio_enhance_system_prompt_nai = defaultSettings.studio_enhance_system_prompt_nai;
-        $('#nig_studio_enhance_system_prompt_nai').val(defaultSettings.studio_enhance_system_prompt_nai);
+        getSettings().studio_enhance_system_prompt_nai = '';
+        $('#nig_studio_enhance_system_prompt_nai').val(builtInPrompts.studio_enhance_system_prompt_nai);
         saveSettingsDebounced();
         toastr.info('NAI enhance prompt reset to default.', 'Pawtrait');
     });

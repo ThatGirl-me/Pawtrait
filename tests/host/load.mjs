@@ -135,6 +135,8 @@ const chatService = http.createServer(async (request, response) => {
 });
 
 /** Answers for the image providers. Everything else outside this computer is blocked. */
+let lastImageRequest = '';
+
 async function answerExternalRequest(route) {
     const request = route.request();
     const url = new URL(request.url());
@@ -147,6 +149,7 @@ async function answerExternalRequest(route) {
     if (request.method() !== 'POST' && !isPollinationsImage) return route.fulfill({ json: provider.list });
 
     imageRequests.push(url.hostname);
+    lastImageRequest = request.postData() || '';
     return isPollinationsImage
         ? route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG, 'base64') })
         : route.fulfill({ json: provider.reply });
@@ -315,6 +318,39 @@ test('Enhance uses a connection profile', async () => {
     assert.equal(chatRequests.length, count);
 
     await page.evaluate(() => $('#nig_text_profile').val('good').trigger('change'));
+});
+
+test('descriptions follow the request, and are not repeated after Enhance', async () => {
+    const paint = async (prompt) => {
+        lastImageRequest = '';
+        await page.evaluate(prompt => {
+            if (prompt) $('#nig_studio_prompt').val(prompt).trigger('input');
+            $('#nig_studio_generate_btn').trigger('click');
+        }, prompt);
+        await until(() => lastImageRequest, 'the image request');
+        await page.waitForFunction(() => !$('#nig_studio_generate_btn').hasClass('nig_btn_disabled'));
+        return lastImageRequest;
+    };
+    await page.evaluate(() => {
+        const settings = window.SillyTavern.getContext().extensionSettings.pawtrait;
+        settings.studio_selected_characters = ['Longcat'];
+        settings.char_descriptions.Longcat = `{{char}} is a very long cat. ${'It has soft white fur. '.repeat(300)}`;
+        $('#nig_text_profile').val('good').trigger('change');
+    });
+
+    const plain = await paint('a red bicycle');
+    assert.ok(plain.indexOf('a red bicycle') < plain.indexOf('Longcat is a very long cat.'), plain.slice(0, 300));
+    assert.ok(plain.length < 4000, `The request has ${plain.length} characters`);
+
+    await page.evaluate(async () => {
+        $('#nig_studio_enhance_btn').trigger('click');
+        while ($('#nig_studio_enhance_btn').hasClass('nig_btn_disabled')) await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    assert.match(JSON.stringify(chatRequests.at(-1).messages), /Longcat is a very long cat/);
+    const enhanced = await paint();
+    assert.match(enhanced, /painted by the profile/);
+    assert.doesNotMatch(enhanced, /very long cat/);
+    await page.evaluate(() => { window.SillyTavern.getContext().extensionSettings.pawtrait.studio_selected_characters = []; });
 });
 
 test('settings are saved', async () => {
