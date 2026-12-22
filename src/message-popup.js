@@ -19,9 +19,11 @@ import {
     getUserAvatar,
 } from './characters.js';
 import { showErrorPopup } from './error-popup.js';
+import { getFaceHtml } from './faces.js';
 import { addToGallery, getGalleryImageSrc, getPreviousImage } from './gallery.js';
 import { generateImageWithOptions } from './generate.js';
 import { addRuntimeLog } from './logs.js';
+import { getModelRuntimeProfile } from './model-profile.js';
 import { summarizeWithAI } from './prompt.js';
 import { extensionName, getSettings } from './settings.js';
 import { cleanText, detectImageType, escapeHtml } from './util.js';
@@ -61,7 +63,7 @@ async function showEditGeneratePopup(messageId) {
         toastr.warning('No message content found.', 'Pawtrait');
         return;
     }
-    addRuntimeLog('info', 'Opened Edit & Generate popup', {
+    addRuntimeLog('info', 'Opened message popup', {
         messageId,
         messageLength: String(message.mes || '').length,
         messagePreview: String(message.mes || '').substring(0, 1000),
@@ -85,7 +87,7 @@ async function showEditGeneratePopup(messageId) {
     const charAvatar = await getCharacterAvatar();
     const userAvatar = settings.include_persona !== false ? await getUserAvatar() : null;
 
-    // Active characters can be used as extra references in Edit & Generate
+    // Active characters can be used as extra references here
     const activeCharNames = getActiveCharacterNames().filter(name => name && name !== charName);
     const activeCharacterRefs = (await Promise.all(activeCharNames.map(async (name) => {
         const avatar = await getCharacterAvatarByName(name);
@@ -93,80 +95,58 @@ async function showEditGeneratePopup(messageId) {
         return { name, avatar, description };
     }))).filter(item => item.avatar || item.description);
 
-    const hasAnyReferenceOption = !!charAvatar || !!userAvatar || activeCharacterRefs.length > 0 || settings.gallery?.length > 0;
-    const activeReferenceOptionsHtml = activeCharacterRefs.map(ref => `
-        <label class="nig_avatar_option nig_active_avatar_option">
-            <input type="checkbox" class="nig_include_active_char" data-char-name="${escapeHtml(ref.name)}" />
-            ${ref.avatar ? `<img src="data:${ref.avatar.mimeType};base64,${ref.avatar.data}" />` : '<div class="nig_avatar_placeholder"><i class="fa-solid fa-user"></i></div>'}
-            <span>${escapeHtml(ref.name)}</span>
-        </label>
-    `).join('');
+    // One round picture per person, with a hidden checkbox that holds the choice.
+    const getOption = (attributes, name, src) => `
+        <label class="nig_face">
+            <input type="checkbox" ${attributes} />
+            ${getFaceHtml(name, src)}
+        </label>`;
+    const getAvatarSrc = avatar => (avatar ? `data:${avatar.mimeType};base64,${avatar.data}` : '');
+    const previousItem = settings.gallery?.[0];
+    const options = [
+        charAvatar && getOption(`id="nig_include_char" ${settings.provider === 'novelai' ? '' : 'checked'}`, charName, getAvatarSrc(charAvatar)),
+        userAvatar && getOption('id="nig_include_user"', userName, getAvatarSrc(userAvatar)),
+        ...activeCharacterRefs.map(ref => (
+            getOption(`class="nig_include_active_char" data-char-name="${escapeHtml(ref.name)}"`, ref.name, getAvatarSrc(ref.avatar))
+        )),
+        previousItem && getOption('id="nig_include_prev"', 'Last picture', getGalleryImageSrc(previousItem)),
+    ].filter(Boolean);
+    const { supportsImageInput } = getModelRuntimeProfile(settings.model);
+    const hints = [
+        options.length === 0 && 'No pictures available.',
+        activeCharacterRefs.length > 0 && 'Extra faces also add their descriptions to the prompt.',
+        options.length > 0 && settings.model && !supportsImageInput && `${settings.model} does not accept reference pictures.`,
+    ].filter(Boolean);
 
     const popup = $(`
-        <div class="nig_edit_overlay">
-            <div class="nig_edit_popup">
-                <div class="nig_edit_header">
-                    <span><i class="fa-solid fa-wand-magic-sparkles"></i> Edit & Generate</span>
-                    <i class="fa-solid fa-xmark nig_edit_close"></i>
+        <div class="nig_ui nig_edit_overlay">
+            <div class="nig_sheet nig_edit_popup" role="dialog" aria-modal="true" aria-label="Paint this message">
+                <div class="nig_sheet_head">
+                    <span><i class="fa-solid fa-paw"></i> Paint this message</span>
+                    <button type="button" class="nig_btn nig_icon_btn nig_edit_close" title="Close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-                <div class="nig_edit_body">
-                    <div class="nig_edit_section">
-                        <label>Prompt</label>
-                        <textarea id="nig_edit_prompt" class="text_pole" rows="8">${escapeHtml(initialPrompt)}</textarea>
-                        <div class="nig_edit_prompt_actions">
-                            <small class="nig_hint">Characters: <span id="nig_edit_char_count">${initialPrompt.length}</span></small>
-                            <div class="nig_edit_buttons">
-                                <div id="nig_summarize_btn" class="menu_button menu_button_icon nig_small_btn" title="Use AI to create image prompt">
-                                    <i class="fa-solid fa-robot"></i> Summarize
-                                </div>
-                                <div id="nig_reset_prompt_btn" class="menu_button menu_button_icon nig_small_btn" title="Reset to original">
-                                    <i class="fa-solid fa-rotate-left"></i>
-                                </div>
-                            </div>
+                <div class="nig_sheet_body">
+                    <div class="nig_card nig_prompt_card">
+                        <label class="nig_title" for="nig_edit_prompt">What should I paint?</label>
+                        <textarea id="nig_edit_prompt" class="nig_input" rows="8">${escapeHtml(initialPrompt)}</textarea>
+                        <div class="nig_row">
+                            <small class="nig_hint"><span id="nig_edit_char_count">${initialPrompt.length}</span> characters</small>
+                            <span class="nig_spacer"></span>
+                            <button type="button" id="nig_reset_prompt_btn" class="nig_btn nig_icon_btn" title="Back to the message text" aria-label="Back to the message text"><i class="fa-solid fa-rotate-left"></i></button>
+                            <button type="button" id="nig_summarize_btn" class="nig_btn nig_soft" title="Let AI turn the message into an image prompt"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Summarize</span></button>
                         </div>
                     </div>
-
-                    <div class="nig_edit_section">
-                        <label>Include Reference Images</label>
-                        <div class="nig_avatar_options">
-                            ${charAvatar ? `
-                            <label class="nig_avatar_option">
-                                <input type="checkbox" id="nig_include_char" ${settings.provider === 'novelai' ? '' : 'checked'} />
-                                <img src="data:${charAvatar.mimeType};base64,${charAvatar.data}" />
-                                <span>${escapeHtml(charName)}</span>
-                            </label>
-                            ` : ''}
-                            ${userAvatar ? `
-                            <label class="nig_avatar_option">
-                                <input type="checkbox" id="nig_include_user" />
-                                <img src="data:${userAvatar.mimeType};base64,${userAvatar.data}" />
-                                <span>${escapeHtml(userName)}</span>
-                            </label>
-                            ` : ''}
-                            ${activeReferenceOptionsHtml}
-                            ${settings.gallery?.length > 0 ? `
-                            <label class="nig_avatar_option">
-                                <input type="checkbox" id="nig_include_prev" />
-                                <img src="${escapeHtml(getGalleryImageSrc(settings.gallery[0]))}" />
-                                <span>Previous</span>
-                                </label>
-                            ` : ''}
-                        </div>
-                        ${activeCharacterRefs.length > 0 ? '<small class="nig_hint">Selected active characters also add their visual descriptions to the prompt.</small>' : ''}
-                        ${!hasAnyReferenceOption ? '<small class="nig_hint">No avatars available</small>' : ''}
-                        <small class="nig_hint nig_warning">⚠️ Reference images only work with compatible models (flux-kontext, gpt-4o-image, etc.)</small>
-                    </div>
-
-                    <div class="nig_edit_section">
-                        <label>Model: <strong>${escapeHtml(settings.model)}</strong></label>
+                    <div>
+                        <h4 class="nig_title">Show the model these pictures</h4>
+                        <div class="nig_faces">${options.join('')}</div>
+                        ${hints.map(hint => `<small class="nig_hint">${escapeHtml(hint)}</small>`).join('')}
                     </div>
                 </div>
-                <div class="nig_edit_footer">
-                    <div class="menu_button nig_edit_cancel">Cancel</div>
-                    <div class="menu_button menu_button_icon nig_edit_generate">
-                        <i class="fa-solid fa-image"></i>
-                        <span>Generate</span>
-                    </div>
+                <div class="nig_sheet_foot">
+                    <small class="nig_hint">${escapeHtml(settings.model)}</small>
+                    <span class="nig_spacer"></span>
+                    <button type="button" class="nig_btn nig_edit_cancel">Cancel</button>
+                    <button type="button" class="nig_btn nig_paint nig_edit_generate"><i class="fa-solid fa-paintbrush"></i><span>Paint it</span></button>
                 </div>
             </div>
         </div>
@@ -197,7 +177,7 @@ async function showEditGeneratePopup(messageId) {
         if (btn.hasClass('disabled')) return;
         btn.addClass('disabled');
 
-        btn.find('i').removeClass('fa-robot').addClass('fa-spinner fa-spin');
+        btn.find('i').removeClass('fa-wand-magic-sparkles').addClass('fa-spinner fa-spin');
         btn.css('pointer-events', 'none');
 
         try {
@@ -233,7 +213,7 @@ async function showEditGeneratePopup(messageId) {
             });
             toastr.error(`Summarize failed: ${error.message}`, 'Pawtrait');
         } finally {
-            btn.find('i').removeClass('fa-spinner fa-spin').addClass('fa-robot');
+            btn.find('i').removeClass('fa-spinner fa-spin').addClass('fa-wand-magic-sparkles');
             btn.css('pointer-events', '');
             btn.removeClass('disabled');
         }
@@ -262,7 +242,7 @@ async function showEditGeneratePopup(messageId) {
             return;
         }
 
-        btn.find('i').removeClass('fa-image').addClass('fa-spinner fa-spin');
+        btn.find('i').removeClass('fa-paintbrush').addClass('fa-spinner fa-spin');
         btn.css('pointer-events', 'none');
 
         try {
@@ -352,7 +332,7 @@ async function showEditGeneratePopup(messageId) {
             });
             showErrorPopup('Generation Failed', error.message);
         } finally {
-            btn.find('i').removeClass('fa-spinner fa-spin').addClass('fa-image');
+            btn.find('i').removeClass('fa-spinner fa-spin').addClass('fa-paintbrush');
             btn.css('pointer-events', '');
             btn.removeClass('disabled');
         }
@@ -363,14 +343,11 @@ async function showEditGeneratePopup(messageId) {
 
     $('body').append(popup);
 
-    // Attach overlay close handler after a small delay to prevent immediate closure
-    setTimeout(() => {
-        popup.on('click', function(e) {
-            if ($(e.target).hasClass('nig_edit_overlay')) {
-                popup.remove();
-            }
-        });
-    }, 100);
+    popup.on('click', function(e) {
+        if ($(e.target).hasClass('nig_edit_overlay')) {
+            popup.remove();
+        }
+    });
 }
 
 export function bindMessageButton() {

@@ -17,6 +17,7 @@ import {
 import { getActiveProvider } from './providers/index.js';
 import { getModelList } from './providers/request.js';
 import { defaultSettings, extensionName, getCurrentApiKey, getSettings } from './settings.js';
+import { renderShapes, updatePanelStatus } from './panel.js';
 import { escapeHtml, hasOption } from './util.js';
 
 export function updateStudioFormatBadge() {
@@ -24,19 +25,13 @@ export function updateStudioFormatBadge() {
     const badge = $('#nig_studio_format_badge');
     if (format === 'nai') {
         badge.text('NAI Format')
-            .attr('title', 'NAI Diffusion structured format')
-            .removeClass('nig_format_natural nig_format_tags')
-            .addClass('nig_format_nai');
+            .attr('title', 'NAI Diffusion structured format');
     } else if (format === 'tags') {
         badge.text('Tags + Prose')
-            .attr('title', 'Model expects tag-based prompts')
-            .removeClass('nig_format_natural nig_format_nai')
-            .addClass('nig_format_tags');
+            .attr('title', 'Model expects tag-based prompts');
     } else {
         badge.text('Natural Language')
-            .attr('title', 'Model expects natural language prompts')
-            .removeClass('nig_format_tags nig_format_nai')
-            .addClass('nig_format_natural');
+            .attr('title', 'Model expects natural language prompts');
     }
     $('#nig_studio_nai_enhance_field').toggle(format === 'nai');
     $('#nig_studio_general_enhance_field').toggle(format !== 'nai');
@@ -112,6 +107,8 @@ export function updateStudioControlVisibility(modelId = null) {
         }
     }
 
+    renderShapes();
+
     // Update image size dropdown
     const sizeField = $('#nig_studio_image_size_field');
     const sizeSelect = $('#nig_studio_image_size');
@@ -162,7 +159,7 @@ export function updateModelInfo() {
     const profile = getModelRuntimeProfile(modelData || model);
 
     if (isNovelAI) {
-        infoEl.html('Reference images are not supported yet.<br><small>More than 28 steps costs Anlas</small>').css('color', '#f0ad4e');
+        infoEl.html('Reference images are not supported yet.<br><small>More than 28 steps costs Anlas</small>');
     } else if (profile.supportsImageInput) {
         const extras = [];
         if (profile.catalog?.minReferences > 0) extras.push('needs at least one');
@@ -173,12 +170,13 @@ export function updateModelInfo() {
             extras.push('supports model-specific size/resolution options');
         }
         const extraText = extras.length > 0 ? `<br><small>${extras.join(' • ')}</small>` : '';
-        infoEl.html(`✅ This model supports reference images${extraText}`).css('color', '#5cb85c');
+        infoEl.html(`✅ This model supports reference images${extraText}`);
     } else {
-        infoEl.html('⚠️ This model does NOT support reference images').css('color', '#f0ad4e');
+        infoEl.html('⚠️ This model does NOT support reference images');
     }
 
     updateGenerationControlOptions(model);
+    updatePanelStatus();
 }
 
 function updateModelDropdown(models) {
@@ -300,7 +298,7 @@ function updateModelDropdown(models) {
     }
 
     updateStudioControlVisibility(select.val());
-    updateModelInfo(); // Also updates the Generation tab's controls
+    updateModelInfo(); // Also updates the controls for painting from chat
 }
 
 export async function fetchModelsFromAPI(silent = false) {

@@ -9,25 +9,29 @@ import {
     updateSavedPersonasList,
 } from './characters.js';
 import { renderGallery } from './gallery.js';
-import { renderRuntimeLogs, scheduleRuntimeLogRender } from './logs.js';
+import { scheduleRuntimeLogRender } from './logs.js';
 import {
     fetchModelsFromAPI,
     updateModelInfo,
     updateStudioControlVisibility,
     updateStudioFormatBadge,
 } from './models-ui.js';
+import { applyLook, updatePanelStatus } from './panel.js';
 import { getActiveProvider } from './providers/index.js';
 import { defaultSettings, ensureSettings, getCurrentApiKey } from './settings.js';
 import {
-    populateStudioCharacterDropdown,
-    populateStudioPersonaDropdown,
+    refreshStudioPeople,
     renderStudioArtistsList,
-    updateStudioCharactersList,
+    showNewestStudioPicture,
 } from './studio.js';
 import { fetchSummarizerModelsFromAPI, updateSummarizerModelListToggleButton, updateTextProfileDropdown } from './summarizer-models.js';
 
 export async function loadSettings() {
     const s = ensureSettings();
+
+    $('#nig_look').val(s.ui_look);
+    applyLook();
+    updatePanelStatus();
 
     $('#nig_api_endpoint').val(s.api_endpoint);
     $('#nig_api_key').val(getCurrentApiKey());  // Show current provider's key
@@ -106,10 +110,9 @@ export async function loadSettings() {
     if (s.studio_last_seed !== null && s.studio_last_seed !== undefined) {
         $('#nig_studio_last_seed').text(`Last: ${s.studio_last_seed}`).show();
     }
-    populateStudioCharacterDropdown();
-    updateStudioCharactersList();
     $('#nig_studio_include_persona').prop('checked', s.studio_include_persona !== false);
-    populateStudioPersonaDropdown();
+    refreshStudioPeople();
+    showNewestStudioPicture();
     $('#nig_studio_enhance_system_prompt').val(s.studio_enhance_system_prompt || defaultSettings.studio_enhance_system_prompt);
     $('#nig_studio_enhance_system_prompt_nai').val(s.studio_enhance_system_prompt_nai || defaultSettings.studio_enhance_system_prompt_nai);
     $('#nig_studio_enhance_length').val(s.studio_enhance_length || 'detailed');
@@ -117,23 +120,4 @@ export async function loadSettings() {
     updateModelInfo();
     updateStudioFormatBadge();
     renderGallery();
-}
-
-export function bindTabEvents() {
-    $('.nig_tab').on('click', function() {
-        const tab = $(this).data('tab');
-        $('.nig_tab').removeClass('active');
-        $(this).addClass('active');
-        $('.nig_tab_content').removeClass('active');
-        $(`.nig_tab_content[data-tab="${tab}"]`).addClass('active');
-        if (tab === 'logs') {
-            renderRuntimeLogs();
-        }
-        if (tab === 'studio') {
-            populateStudioCharacterDropdown();
-            populateStudioPersonaDropdown();
-            updateStudioControlVisibility();
-            updateStudioCharactersList();
-        }
-    });
 }

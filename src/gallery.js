@@ -10,6 +10,7 @@
 
 import { getBase64Async, getRequestHeaders, saveBase64AsFile, saveSettingsDebounced } from './host.js';
 import { addRuntimeLog } from './logs.js';
+import { showCreateTab } from './panel.js';
 import { getSettings } from './settings.js';
 import { detectImageType, escapeHtml, toImageDataUrl } from './util.js';
 
@@ -142,16 +143,13 @@ export function renderGallery() {
 
     gallery.forEach(item => {
         const sourceBadge = item.source === 'studio'
-            ? '<span class="nig_gallery_badge" title="Studio">&#127912;</span>'
+            ? '<span class="nig_gallery_badge" title="Made in the Create tab"><i class="fa-solid fa-paintbrush"></i></span>'
             : '';
         const galleryItem = $(`
             <div class="nig_gallery_item" title="${escapeHtml(item.prompt)}">
-                <img src="${escapeHtml(getGalleryImageSrc(item))}" alt="Image file is missing" loading="lazy" />
+                <button type="button" class="nig_gallery_view" aria-label="View picture"><img src="${escapeHtml(getGalleryImageSrc(item))}" alt="Image file is missing" loading="lazy" /></button>
                 ${sourceBadge}
-                <div class="nig_gallery_item_overlay">
-                    <i class="fa-solid fa-eye nig_gallery_view" title="View"></i>
-                    <i class="fa-solid fa-trash nig_gallery_delete" title="Delete"></i>
-                </div>
+                <button type="button" class="nig_gallery_delete" title="Delete" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>
             </div>
         `);
 
@@ -183,57 +181,58 @@ export function clearGallery() {
     toastr.info('Gallery cleared.', 'Pawtrait');
 }
 
-function viewGalleryImage(item) {
+export function viewGalleryImage(item, src = getGalleryImageSrc(item)) {
     // Remove any existing popup first
     $('.nig_popup_overlay').remove();
 
     const popup = $(`
-        <div class="nig_popup_overlay">
-            <div class="nig_popup">
-                <div class="nig_popup_header">
+        <div class="nig_ui nig_popup_overlay">
+            <div class="nig_sheet nig_popup" role="dialog" aria-modal="true" aria-label="Picture">
+                <div class="nig_sheet_head">
                     <span>${new Date(item.timestamp).toLocaleString()}</span>
-                    <i class="fa-solid fa-xmark nig_popup_close"></i>
+                    <button type="button" class="nig_btn nig_icon_btn nig_popup_close" title="Close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-                <img src="${escapeHtml(getGalleryImageSrc(item))}" alt="Image file is missing" />
+                <img src="${escapeHtml(src)}" alt="Image file is missing" />
                 <div class="nig_popup_prompt">${escapeHtml(item.prompt)}</div>
+                <div class="nig_sheet_foot">
+                    <button type="button" class="nig_btn nig_soft nig_popup_reuse"><i class="fa-solid fa-paintbrush"></i><span>Use this prompt again</span></button>
+                </div>
             </div>
         </div>
     `);
 
     $('body').append(popup);
 
-    // Attach close handlers after a small delay to prevent immediate closure
-    setTimeout(() => {
-        // Close on X button click/tap
-        popup.find('.nig_popup_close').on('click', function(e) {
-            e.stopPropagation();
-            popup.remove();
-        });
+    // Close on X button click/tap
+    popup.find('.nig_popup_close').on('click', function(e) {
+        e.stopPropagation();
+        popup.remove();
+    });
 
-        // Close on overlay click (but not on popup content)
-        popup.on('click', function(e) {
-            if ($(e.target).hasClass('nig_popup_overlay')) {
-                popup.remove();
-            }
-        });
-    }, 100);
+    popup.find('.nig_popup_reuse').on('click', () => {
+        popup.remove();
+        $('#nig_studio_prompt').val(item.prompt).trigger('input');
+        showCreateTab();
+    });
+
+    // Close on overlay click (but not on popup content)
+    popup.on('click', function(e) {
+        if ($(e.target).hasClass('nig_popup_overlay')) {
+            popup.remove();
+        }
+    });
 }
 
 function deleteGalleryImage(item) {
     // Show confirmation popup
     const popup = $(`
-        <div class="nig_popup_overlay">
-            <div class="nig_confirm_popup">
-                <div class="nig_confirm_header">
-                    <i class="fa-solid fa-trash"></i>
-                    <span>Delete Image?</span>
-                </div>
-                <div class="nig_confirm_body">
-                    Are you sure you want to delete this image from the gallery? Images in your chats stay.
-                </div>
-                <div class="nig_confirm_footer">
-                    <div class="menu_button nig_confirm_cancel">Cancel</div>
-                    <div class="menu_button nig_confirm_delete">Delete</div>
+        <div class="nig_ui nig_popup_overlay">
+            <div class="nig_sheet nig_small_sheet" role="dialog" aria-modal="true" aria-label="Delete this picture?">
+                <div class="nig_sheet_head"><span>Delete this picture?</span></div>
+                <div class="nig_sheet_body">It is removed from the gallery and its file is deleted. Pictures in your chats stay.</div>
+                <div class="nig_sheet_foot">
+                    <button type="button" class="nig_btn nig_confirm_cancel">Keep it</button>
+                    <button type="button" class="nig_btn nig_danger nig_confirm_delete">Delete</button>
                 </div>
             </div>
         </div>

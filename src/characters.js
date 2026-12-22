@@ -136,11 +136,9 @@ export function updateActiveCharactersList() {
     const activeChars = getActiveCharacterNames();
 
     if (activeChars.length === 0) {
-        container.html('<small class="nig_hint" style="display:block;">No active characters selected</small>');
+        container.html('<small class="nig_hint">Nobody added yet</small>');
         return;
     }
-
-    container.append('<small class="nig_hint" style="margin-bottom:8px;display:block;"><strong>Used in Edit & Generate:</strong></small>');
 
     const sorted = [...activeChars].sort((a, b) => a.localeCompare(b));
     for (const name of sorted) {
@@ -154,7 +152,7 @@ export function updateActiveCharactersList() {
                 <span class="nig_saved_name">${escapeHtml(name)}${status}</span>
                 <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-trash nig_remove_active_char" data-name="${escapeHtml(name)}" title="Remove"></i>
+                    <button type="button" class="nig_btn nig_icon_btn nig_remove_active_char" data-name="${escapeHtml(name)}" title="Remove" aria-label="Remove"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
         `);
@@ -167,7 +165,7 @@ export function updateActiveCharactersList() {
 function loadCharacterDescription(charName) {
     if (!charName) {
         $('#nig_char_description').val('');
-        $('#nig_char_name_label').text('selected character');
+        $('#nig_char_name_label').text('this character');
         return;
     }
 
@@ -249,11 +247,11 @@ export function updateSavedCharactersList() {
 
     const chars = Object.keys(settings.char_descriptions || {});
     if (chars.length === 0) {
-        container.html('<small class="nig_hint" style="margin-top: 12px; display: block;">No custom descriptions saved yet</small>');
+        container.html('<small class="nig_hint">No versions of your own yet</small>');
         return;
     }
 
-    container.append('<small class="nig_hint" style="margin-top: 12px; margin-bottom: 8px; display: block;"><strong>Custom Descriptions:</strong></small>');
+    container.append('<small class="nig_hint">Your own versions:</small>');
     for (const name of chars.sort()) {
         const desc = settings.char_descriptions[name];
         const shortDesc = desc.length > 50 ? desc.substring(0, 50) + '...' : desc;
@@ -262,8 +260,8 @@ export function updateSavedCharactersList() {
                 <span class="nig_saved_name">${escapeHtml(name)}</span>
                 <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-pen nig_edit_char_desc" data-name="${escapeHtml(name)}" title="Edit"></i>
-                    <i class="fa-solid fa-trash nig_delete_char_desc" data-name="${escapeHtml(name)}" title="Delete"></i>
+                    <button type="button" class="nig_btn nig_icon_btn nig_edit_char_desc" data-name="${escapeHtml(name)}" title="Edit" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="nig_btn nig_icon_btn nig_delete_char_desc" data-name="${escapeHtml(name)}" title="Delete" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
         `);
@@ -317,7 +315,7 @@ function getPersonaDescriptionFromPowerUser(personaKey) {
 function loadPersonaDescription(personaKey) {
     if (!personaKey) {
         $('#nig_persona_description').val('');
-        $('#nig_persona_name_label').text('selected persona');
+        $('#nig_persona_name_label').text('this persona');
         return;
     }
 
@@ -394,11 +392,11 @@ export function updateSavedPersonasList() {
 
     const personaKeys = Object.keys(settings.persona_descriptions || {});
     if (personaKeys.length === 0) {
-        container.html('<small class="nig_hint" style="margin-top: 12px; display: block;">No custom descriptions saved yet</small>');
+        container.html('<small class="nig_hint">No versions of your own yet</small>');
         return;
     }
 
-    container.append('<small class="nig_hint" style="margin-top: 12px; margin-bottom: 8px; display: block;"><strong>Custom Descriptions:</strong></small>');
+    container.append('<small class="nig_hint">Your own versions:</small>');
     for (const key of personaKeys.sort()) {
         const desc = settings.persona_descriptions[key];
         const name = power_user.personas?.[key] || key;
@@ -408,8 +406,8 @@ export function updateSavedPersonasList() {
                 <span class="nig_saved_name">${escapeHtml(name)}</span>
                 <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
                 <div class="nig_saved_actions">
-                    <i class="fa-solid fa-pen nig_edit_persona_desc" data-key="${escapeHtml(key)}" title="Edit"></i>
-                    <i class="fa-solid fa-trash nig_delete_persona_desc" data-key="${escapeHtml(key)}" title="Delete"></i>
+                    <button type="button" class="nig_btn nig_icon_btn nig_edit_persona_desc" data-key="${escapeHtml(key)}" title="Edit" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="nig_btn nig_icon_btn nig_delete_persona_desc" data-key="${escapeHtml(key)}" title="Delete" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
         `);

@@ -41,10 +41,10 @@ export function getTextModelLabel() {
 /** Why text requests cannot work with the current settings, or null if they can. */
 export function getTextModelProblem() {
     if (usesTextProfile()) {
-        return getChosenProfile() ? null : 'The chosen connection profile is not available. Pick another one in the Connection tab.';
+        return getChosenProfile() ? null : 'The chosen connection profile is not available. Pick another one in the Settings tab.';
     }
-    if (!getCurrentApiKey()) return 'Add an API key, or choose a connection profile for text in the Connection tab.';
-    if (!getSettings().summarizer_model) return 'No summarizer model configured. Set one in the Connection tab.';
+    if (!getCurrentApiKey()) return 'Add an API key, or choose a connection profile for text in the Settings tab.';
+    if (!getSettings().summarizer_model) return 'No summarizer model configured. Set one in the Settings tab.';
     return null;
 }
 

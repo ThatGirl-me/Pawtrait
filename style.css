@@ -1,1478 +1,1576 @@
 /**
  * Pawtrait 🐾
- * Multi-provider image generation with avatar references and character context
- * Supports NanoGPT, OpenRouter, LinkAPI.ai, Pollinations.ai, and Custom endpoints
- * Author: ThatGirl-me
- * Version 1.0.3
+ *
+ * Everything sits inside .nig_ui. The colors come from body[data-nig-look], set in src/panel.js:
+ * day and night are the Sketchbook theme, match uses the colors and font of SillyTavern / SillyBunny.
+ * The panel is as narrow as 350px even on a computer, so its layout follows its own width, not the screen's.
  */
 
-
-
-.nig_settings {
-    margin-bottom: 10px;
+@font-face {
+    font-family: 'Pawtrait Hand';
+    src: url('fonts/gaegu-bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
 }
 
-/* Tabs */
-.nig_tabs {
+@font-face {
+    font-family: 'Pawtrait Text';
+    src: url('fonts/nunito-ext.woff2') format('woff2');
+    font-weight: 200 1000;
+    font-display: swap;
+    unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20CF;
+}
+
+@font-face {
+    font-family: 'Pawtrait Text';
+    src: url('fonts/nunito.woff2') format('woff2');
+    font-weight: 200 1000;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+/* ── Colors ── */
+
+body {
+    --nig-paper: #fdeaf0;
+    --nig-card: #fff8fa;
+    --nig-ink: #3a2340;
+    --nig-soft-ink: #75577a;
+    --nig-line: #3a2340;
+    --nig-faint-line: #d99ab2;
+    --nig-accent: #b8265f;
+    --nig-on-accent: #ffffff;
+    --nig-tint: #ffd3e1;
+    --nig-pick: #bfe3ee;
+    --nig-on-pick: #3a2340;
+    --nig-shadow: #3a2340;
+    --nig-photo: #ffffff;
+    --nig-photo-shadow: #f3b9cd;
+    --nig-danger: #b3261e;
+    --nig-good: #2e7d4f;
+    --nig-sky: #cfeaf2;
+    --nig-sky2: #b2dbe7;
+    --nig-hand: 'Pawtrait Hand', 'Comic Sans MS', cursive;
+    --nig-text: 'Pawtrait Text', system-ui, sans-serif;
+    --nig-title-size: 1.35em;
+    --nig-round: 255px 18px 225px 18px / 18px 225px 18px 255px;
+    --nig-round-small: 120px 12px 100px 12px / 12px 100px 12px 120px;
+}
+
+body[data-nig-look='night'] {
+    --nig-paper: #2b2036;
+    --nig-card: #382b45;
+    --nig-ink: #fdeaf0;
+    --nig-soft-ink: #cbb3d0;
+    --nig-line: #8d749c;
+    --nig-faint-line: #6b537a;
+    --nig-accent: #ff9cbf;
+    --nig-on-accent: #2b2036;
+    --nig-tint: #5a3d63;
+    --nig-pick: #a9d9e6;
+    --nig-on-pick: #2b2036;
+    --nig-shadow: #191122;
+    --nig-photo: #fdeaf0;
+    --nig-photo-shadow: #191122;
+    --nig-danger: #ff9d94;
+    --nig-good: #8fd8a0;
+    --nig-sky: #54467f;
+    --nig-sky2: #43366a;
+}
+
+body[data-nig-look='match'] {
+    --nig-paper: transparent;
+    --nig-card: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, transparent);
+    --nig-ink: var(--SmartThemeBodyColor);
+    --nig-soft-ink: color-mix(in srgb, var(--SmartThemeBodyColor) 72%, transparent);
+    --nig-line: color-mix(in srgb, var(--SmartThemeBodyColor) 30%, transparent);
+    --nig-faint-line: color-mix(in srgb, var(--SmartThemeBodyColor) 18%, transparent);
+    --nig-accent: var(--SmartThemeQuoteColor);
+    --nig-on-accent: #111111;
+    --nig-tint: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    --nig-pick: var(--SmartThemeQuoteColor);
+    --nig-on-pick: #111111;
+    --nig-shadow: transparent;
+    --nig-photo: transparent;
+    --nig-photo-shadow: transparent;
+    --nig-danger: #ff6b6b;
+    --nig-good: #5cb85c;
+    --nig-sky: color-mix(in srgb, var(--SmartThemeQuoteColor) 30%, #444);
+    --nig-sky2: color-mix(in srgb, var(--SmartThemeQuoteColor) 20%, #333);
+    --nig-hand: var(--mainFontFamily, 'Noto Sans', sans-serif);
+    --nig-text: var(--mainFontFamily, 'Noto Sans', sans-serif);
+    --nig-title-size: 1.05em;
+    --nig-round: 8px;
+    --nig-round-small: 6px;
+}
+
+/* ── Basics ── */
+
+.nig_ui,
+.nig_ui * {
+    box-sizing: border-box;
+    text-shadow: none;
+}
+
+.nig_ui {
+    color: var(--nig-ink);
+    font-family: var(--nig-text);
+    font-size: 15px;
+    line-height: 1.45;
+    text-align: start;
+}
+
+.nig_ui .nig_title,
+.nig_ui .nig_subtitle {
+    display: block;
+    margin: 0;
+    color: var(--nig-ink);
+    font-family: var(--nig-hand);
+    font-size: var(--nig-title-size);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.nig_ui .nig_subtitle {
+    margin-top: 6px;
+    font-size: 1.15em;
+}
+
+.nig_ui .nig_hint {
+    display: block;
+    color: var(--nig-soft-ink);
+    font-size: 13px;
+    line-height: 1.4;
+    opacity: 1;
+}
+
+.nig_ui .nig_row .nig_hint {
+    display: inline;
+}
+
+.nig_ui code {
+    padding: 0 3px;
+    background: var(--nig-tint);
+    color: var(--nig-ink);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.nig_row {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 15px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-    padding-bottom: 10px;
+    align-items: center;
+    gap: 8px;
 }
 
-.nig_tab {
+.nig_spacer {
     flex: 1;
-    padding: 8px 12px;
-    text-align: center;
-    cursor: pointer;
-    border-radius: 6px 6px 0 0;
-    font-size: 0.85em;
-    color: var(--SmartThemeQuoteColor);
-    transition: all 0.2s;
+}
+
+.nig_group,
+.nig_joined {
     display: flex;
-    align-items: center;
-    justify-content: center;
+    align-items: stretch;
     gap: 6px;
 }
 
-.nig_tab:hover {
-    background: var(--SmartThemeBlurTintColor);
-    color: var(--SmartThemeBodyColor);
+.nig_two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
 }
 
-.nig_tab.active {
-    background: var(--SmartThemeBlurTintColor);
-    color: var(--SmartThemeBodyColor);
-    border-bottom: 2px solid var(--SmartThemeQuoteColor);
+.nig_ui .nig_field > label {
+    display: block;
+    margin: 0 0 4px;
+    color: var(--nig-ink);
+    font-size: 14px;
+    font-weight: 700;
 }
 
-.nig_tab i {
-    font-size: 0.9em;
+.nig_ui output {
+    color: var(--nig-accent);
 }
 
-.nig_tab_break {
-    flex-basis: 100%;
-    width: 100%;
-    height: 0;
-    padding: 0;
+/* ── Controls ── */
+
+.nig_ui .nig_btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: auto;
+    min-height: 36px;
     margin: 0;
+    padding: 4px 12px;
+    border: 2px solid var(--nig-line);
+    border-radius: var(--nig-round-small);
+    background: var(--nig-card);
+    box-shadow: none;
+    color: var(--nig-ink);
+    font: 700 14px/1.2 var(--nig-text);
+    filter: none;
+    opacity: 1;
+    cursor: pointer;
+    transition: translate 0.12s, background-color 0.12s;
 }
 
-/* Tab Content */
+body[data-nig-look='match'] .nig_ui .nig_btn,
+body[data-nig-look='match'] .nig_ui .nig_input {
+    border-width: 1px;
+}
+
+.nig_ui .nig_btn:hover {
+    background: var(--nig-tint);
+}
+
+.nig_ui .nig_btn:active {
+    translate: 1px 1px;
+}
+
+.nig_ui .nig_icon_btn {
+    flex: none;
+    width: 38px;
+    padding: 0;
+}
+
+.nig_ui .nig_soft {
+    background: var(--nig-tint);
+}
+
+.nig_ui .nig_soft:hover {
+    background: var(--nig-pick);
+    color: var(--nig-on-pick);
+}
+
+.nig_ui .nig_danger {
+    border-color: var(--nig-danger);
+    color: var(--nig-danger);
+}
+
+.nig_ui .nig_paint {
+    min-height: 52px;
+    border-color: var(--nig-shadow);
+    border-radius: var(--nig-round);
+    background: var(--nig-accent);
+    box-shadow: 4px 5px 0 var(--nig-shadow);
+    color: var(--nig-on-accent);
+    font-family: var(--nig-hand);
+    font-size: 23px;
+}
+
+body[data-nig-look='match'] .nig_ui .nig_paint {
+    min-height: 44px;
+    border-color: transparent;
+    font-size: 16px;
+}
+
+.nig_ui .nig_paint:hover {
+    background: color-mix(in srgb, var(--nig-accent) 88%, var(--nig-ink));
+}
+
+.nig_ui .nig_paint:active {
+    translate: 3px 4px;
+    box-shadow: 1px 1px 0 var(--nig-shadow);
+}
+
+.nig_ui .nig_link {
+    max-width: 100%;
+    padding: 4px 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--nig-soft-ink);
+    font: 400 13px/1.3 var(--nig-text);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.nig_ui .nig_link:hover {
+    color: var(--nig-ink);
+    text-decoration: underline;
+}
+
+.nig_ui .nig_btn_disabled,
+.nig_ui .nig_btn.disabled,
+.nig_ui .nig_btn.generating {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.nig_ui .nig_input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 38px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 2px solid var(--nig-line);
+    border-radius: var(--nig-round-small);
+    background-color: var(--nig-card);
+    box-shadow: none;
+    color: var(--nig-ink);
+    font: 400 15px/1.45 var(--nig-text);
+    opacity: 1;
+}
+
+.nig_ui select.nig_input {
+    padding-inline-end: 28px;
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--nig-ink) 50%),
+        linear-gradient(-45deg, transparent 50%, var(--nig-ink) 50%);
+    background-position: right 15px center, right 10px center;
+    background-repeat: no-repeat;
+    background-size: 5px 5px;
+    text-overflow: ellipsis;
+    appearance: none;
+    cursor: pointer;
+}
+
+/* The list of choices is drawn by the browser and needs solid colors. */
+.nig_ui select.nig_input option,
+.nig_ui select.nig_input optgroup {
+    background: #fff8fa;
+    color: #3a2340;
+}
+
+body[data-nig-look='night'] .nig_ui select.nig_input option,
+body[data-nig-look='night'] .nig_ui select.nig_input optgroup {
+    background: #382b45;
+    color: #fdeaf0;
+}
+
+body[data-nig-look='match'] .nig_ui select.nig_input option,
+body[data-nig-look='match'] .nig_ui select.nig_input optgroup {
+    background: Canvas;
+    color: CanvasText;
+}
+
+.nig_ui textarea.nig_input {
+    border-radius: 6px;
+    resize: vertical;
+}
+
+.nig_ui .nig_input::placeholder {
+    color: var(--nig-soft-ink) !important;
+    font-weight: 400;
+    opacity: 1 !important;
+    text-shadow: none !important;
+}
+
+.nig_ui .nig_group > .nig_input {
+    flex: 1;
+}
+
+.nig_ui .nig_fit {
+    width: auto;
+}
+
+.nig_ui .nig_joined .nig_input {
+    width: 112px;
+}
+
+.nig_ui input[type='range'] {
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    filter: none;
+    appearance: none;
+    cursor: pointer;
+}
+
+/* Browsers skip a rule that names another browser's slider parts, so each part is written twice. */
+.nig_ui input[type='range']::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--nig-faint-line);
+}
+
+.nig_ui input[type='range']::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--nig-faint-line);
+}
+
+.nig_ui input[type='range']::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+    border: 2px solid var(--nig-line);
+    border-radius: 50%;
+    background: var(--nig-accent);
+    box-shadow: none;
+    appearance: none;
+}
+
+.nig_ui input[type='range']::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--nig-line);
+    border-radius: 50%;
+    background: var(--nig-accent);
+    box-shadow: none;
+}
+
+.nig_ui .nig_check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 4px 0;
+    color: var(--nig-ink);
+    font-size: 15px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.nig_ui .nig_check small {
+    display: block;
+    opacity: 1;
+    color: var(--nig-soft-ink);
+    font-size: 13px;
+}
+
+.nig_ui .nig_check input[type='checkbox'] {
+    display: grid;
+    flex: none;
+    place-content: center;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    border: 2px solid var(--nig-line);
+    border-radius: 7px 4px 8px 5px;
+    background: var(--nig-card);
+    box-shadow: none;
+    filter: none;
+    appearance: none;
+    cursor: pointer;
+}
+
+/* The app draws its own tick in ::before. */
+.nig_ui .nig_check input[type='checkbox']::before {
+    display: none !important;
+}
+
+.nig_ui .nig_check input[type='checkbox']::after {
+    width: 12px;
+    height: 7px;
+    border: solid var(--nig-on-accent);
+    border-width: 0 0 3px 3px;
+    content: '';
+    rotate: -45deg;
+    scale: 0;
+    translate: 0 -2px;
+}
+
+.nig_ui .nig_check input[type='checkbox']:checked {
+    background: var(--nig-accent);
+}
+
+.nig_ui .nig_check input[type='checkbox']:checked::after {
+    scale: 1;
+}
+
+.nig_ui :is(button, input, select, textarea, summary):focus-visible,
+.nig_ui .nig_face:has(input:focus-visible) {
+    outline: 3px solid var(--nig-pick);
+    outline-offset: 2px;
+}
+
+/* ── Cards ── */
+
+.nig_ui .nig_card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 2px solid var(--nig-line);
+    border-radius: var(--nig-round);
+    background: var(--nig-card);
+}
+
+body[data-nig-look='match'] .nig_ui .nig_card {
+    border-width: 1px;
+}
+
+.nig_ui .nig_fold {
+    display: block;
+    border-color: var(--nig-faint-line);
+    padding: 0;
+}
+
+.nig_ui .nig_fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    font-family: var(--nig-hand);
+    font-size: calc(var(--nig-title-size) * 0.95);
+    font-weight: 700;
+    line-height: 1.2;
+    list-style: none;
+    cursor: pointer;
+}
+
+.nig_ui .nig_fold > summary::-webkit-details-marker {
+    display: none;
+}
+
+.nig_ui .nig_fold > summary i {
+    width: 18px;
+    color: var(--nig-accent);
+    font-size: 15px;
+    text-align: center;
+}
+
+.nig_ui .nig_fold > summary::after {
+    width: 8px;
+    height: 8px;
+    margin-inline: auto 4px;
+    border: solid var(--nig-soft-ink);
+    border-width: 0 2px 2px 0;
+    content: '';
+    rotate: 45deg;
+    transition: rotate 0.15s;
+}
+
+.nig_ui .nig_fold[open] > summary::after {
+    rotate: 225deg;
+}
+
+.nig_fold_body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 2px 14px 14px;
+}
+
+.nig_fold_body > .nig_btn,
+.nig_fold_body > div > .nig_btn {
+    align-self: flex-start;
+}
+
+.nig_fold_body > div > .nig_hint {
+    margin-block: 6px;
+}
+
+.nig_ui .nig_prompt_card {
+    gap: 6px;
+}
+
+.nig_ui .nig_prompt_card textarea.nig_input {
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 16px;
+}
+
+.nig_ui .nig_prompt_card textarea.nig_input:focus-visible {
+    outline: 0;
+}
+
+.nig_ui .nig_prompt_card:focus-within {
+    border-color: var(--nig-accent);
+}
+
+.nig_badge {
+    padding: 1px 8px;
+    border-radius: 9px;
+    background: var(--nig-tint);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* ── Panel ── */
+
+.nig_panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px;
+    background: var(--nig-paper);
+    container: nig-panel / inline-size;
+}
+
+.nig_settings .nig_panel {
+    margin-block: 6px 10px;
+    border-radius: 10px;
+}
+
+body[data-nig-look='match'] .nig_settings .nig_panel {
+    padding: 6px 0;
+}
+
+.nig_head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.nig_head .nig_link {
+    min-width: 0;
+}
+
+.nig_brand {
+    display: none;
+    font-family: var(--nig-hand);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.nig_brand i,
+.nig_sheet_head i.fa-paw {
+    color: var(--nig-accent);
+    font-size: 0.8em;
+}
+
+.nig_tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    border-bottom: 2px dashed var(--nig-faint-line);
+}
+
+.nig_ui .nig_tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 6px 2px 9px;
+    border: 0;
+    background: none;
+    color: var(--nig-soft-ink);
+    font: 600 13px/1.2 var(--nig-text);
+    cursor: pointer;
+}
+
+.nig_ui .nig_tab i {
+    font-size: 17px;
+}
+
+.nig_ui .nig_tab:hover {
+    color: var(--nig-ink);
+}
+
+.nig_ui .nig_tab.active {
+    box-shadow: 0 3px 0 -1px var(--nig-accent);
+    color: var(--nig-accent);
+    font-weight: 800;
+}
+
 .nig_tab_content {
     display: none;
 }
 
 .nig_tab_content.active {
-    display: block;
-}
-
-/* Sections */
-.nig_section {
-    background: var(--SmartThemeBlurTintColor);
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 12px;
-}
-
-.nig_section_header {
     display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.nig_columns,
+.nig_controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.nig_note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-
-.nig_section_title {
-    font-weight: 600;
-    font-size: 0.9em;
-    color: var(--SmartThemeBodyColor);
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
     gap: 8px;
+    padding: 10px 14px;
+    background: var(--nig-pick);
+    color: var(--nig-on-pick);
+    font-weight: 700;
 }
 
-.nig_section_title i {
-    color: var(--SmartThemeQuoteColor);
-}
+/* ── Large window ── */
 
-/* Fields */
-.nig_field {
-    margin-bottom: 12px;
-}
-
-.nig_field:last-child {
-    margin-bottom: 0;
-}
-
-.nig_field label {
-    display: block;
-    font-size: 0.85em;
-    margin-bottom: 4px;
-    color: var(--SmartThemeBodyColor);
-}
-
-.nig_hint {
-    display: block;
-    font-size: 0.8em;
-    color: var(--SmartThemeQuoteColor);
-    margin-top: 3px;
-}
-
-/* Input Group */
-.nig_input_group {
-    display: flex;
-    gap: 4px;
-}
-
-.nig_input_group .text_pole {
-    flex: 1;
-}
-
-.nig_input_btn {
-    padding: 8px 12px;
-    background: var(--SmartThemeBorderColor);
-    border-radius: 4px;
-    cursor: pointer;
+.nig_window {
+    position: fixed;
+    z-index: 99990;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 24px;
+    background: rgb(25 17 34 / 70%);
 }
 
-.nig_input_btn:hover {
-    background: var(--SmartThemeQuoteColor);
+.nig_window .nig_panel {
+    width: min(1100px, 100%);
+    height: min(860px, 100%);
+    padding: 20px 28px 28px;
+    overflow-y: auto;
+    border: 2px solid var(--nig-line);
+    border-radius: 14px;
+    scrollbar-color: var(--nig-faint-line) transparent;
 }
 
-/* Checkboxes */
-.nig_checkbox {
-    display: flex;
-    align-items: flex-start;
+/* The app's own background color can be see-through. */
+body[data-nig-look='match'] :is(.nig_window .nig_panel, .nig_sheet) {
+    background: linear-gradient(var(--SmartThemeBlurTintColor), var(--SmartThemeBlurTintColor)), #1c1c1f;
+}
+
+.nig_window .nig_brand {
+    display: inline-flex;
+    align-items: center;
     gap: 10px;
-    padding: 8px;
-    margin-bottom: 6px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.2s;
 }
 
-.nig_checkbox:hover {
-    background: rgba(255,255,255,0.05);
+/* ── Create ── */
+
+.nig_create {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
-.nig_checkbox input {
+.nig_easel {
+    position: relative;
+    padding: 12px 14px 0;
+}
+
+/* Two strips of tape */
+.nig_easel::before,
+.nig_easel::after {
+    position: absolute;
+    z-index: 1;
+    top: 12px;
+    width: 78px;
+    height: 22px;
+    background: rgb(125 200 220 / 78%);
+    content: '';
+    pointer-events: none;
+}
+
+.nig_easel::before {
+    left: -8px;
+    rotate: -34deg;
+}
+
+.nig_easel::after {
+    right: -8px;
+    background: rgb(255 196 84 / 82%);
+    rotate: 32deg;
+}
+
+body[data-nig-look='match'] .nig_easel {
+    padding: 0;
+}
+
+body[data-nig-look='match'] :is(.nig_easel, .nig_gallery_item)::before,
+body[data-nig-look='match'] .nig_easel::after {
     display: none;
 }
 
-.nig_checkbox_mark {
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--SmartThemeBorderColor);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 2px;
-    transition: all 0.2s;
-}
-
-.nig_checkbox input:checked + .nig_checkbox_mark {
-    background: var(--SmartThemeQuoteColor);
-    border-color: var(--SmartThemeQuoteColor);
-}
-
-.nig_checkbox input:checked + .nig_checkbox_mark::after {
-    content: '✓';
-    color: var(--SmartThemeBodyColor);
-    font-size: 12px;
-}
-
-.nig_checkbox_label {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.nig_checkbox_label small {
-    font-size: 0.8em;
-    color: var(--SmartThemeQuoteColor);
-}
-
-/* Range Slider */
-.nig_range_container {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.nig_range_container input[type="range"] {
-    flex: 1;
-}
-
-.nig_range_value {
-    min-width: 24px;
-    text-align: center;
-    font-weight: 600;
-    color: var(--SmartThemeQuoteColor);
-}
-
-/* Buttons */
-.nig_full_btn {
+.nig_ui .nig_canvas {
+    position: relative;
+    display: block;
     width: 100%;
-    justify-content: center;
-}
-
-.nig_small_btn {
-    padding: 4px 10px !important;
-    font-size: 0.85em;
-}
-
-.nig_inline_select {
-    width: auto;
-    min-width: 90px;
-    padding: 2px 6px;
-    font-size: 0.85em;
-    height: auto;
-}
-
-.nig_format_badge {
-    font-size: 0.75em;
-    padding: 2px 8px;
-    border-radius: 12px;
-    display: inline-block;
-}
-
-.nig_format_tags {
-    background: rgba(52, 152, 219, 0.2);
-    color: #8fd2ff;
-}
-
-.nig_format_natural {
-    background: rgba(92, 184, 92, 0.2);
-    color: #8fd8a0;
-}
-
-.nig_format_nai {
-    background: rgba(187, 134, 252, 0.2);
-    color: #c9a0ff;
-}
-
-.nig_artist_chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    margin: 4px;
-    background: rgba(187, 134, 252, 0.15);
-    border-radius: 16px;
-    font-size: 0.85em;
-}
-
-.nig_artist_chip .nig_remove_artist {
-    cursor: pointer;
-    opacity: 0.7;
-    font-size: 0.8em;
-}
-
-.nig_artist_chip .nig_remove_artist:hover {
-    opacity: 1;
-    color: #ff6b6b;
-}
-
-.nig_button_row {
-    display: flex;
-    gap: 8px;
-}
-
-.nig_button_row .menu_button {
-    flex: 1;
-    justify-content: center;
-}
-
-.nig_danger {
-    color: #ff6b6b !important;
-}
-
-.nig_danger:hover {
-    background: rgba(255, 107, 107, 0.2) !important;
-}
-
-/* Model Badge */
-.nig_model_badge {
-    margin-top: 6px;
-    padding: 6px 10px;
-    border-radius: 4px;
-    font-size: 0.85em;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-/* Status */
-.nig_status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
-    border-radius: 4px;
-    margin-bottom: 10px;
-    background: rgba(255,255,255,0.03);
-}
-
-.nig_status_dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--SmartThemeQuoteColor);
-}
-
-.nig_status.connected .nig_status_dot {
-    background: #5cb85c;
-}
-
-.nig_status.error .nig_status_dot {
-    background: #ff6b6b;
-}
-
-/* Preview */
-.nig_preview {
-    margin-bottom: 12px;
-    border-radius: 8px;
+    min-height: 200px;
+    margin: 0;
+    padding: 9px;
     overflow: hidden;
+    border: 2px solid var(--nig-shadow);
+    border-radius: 0;
+    background: var(--nig-photo);
+    box-shadow: 5px 6px 0 var(--nig-photo-shadow);
+    rotate: -1deg;
+    cursor: default;
 }
 
-.nig_preview img {
+body[data-nig-look='match'] .nig_ui .nig_canvas {
+    padding: 0;
+    border-radius: 8px;
+    rotate: none;
+}
+
+.nig_canvas svg {
+    display: block;
     width: 100%;
+    height: 230px;
+}
+
+.nig_cat_sky {
+    fill: var(--nig-sky);
+}
+
+.nig_cat_sky2 {
+    fill: var(--nig-sky2);
+}
+
+.nig_canvas img {
+    display: none;
+    max-width: 100%;
+    max-height: var(--nig-picture-height, 270px);
+}
+
+.nig_ui .nig_canvas:has(img[src]:not([src=''])) {
+    width: fit-content;
+    max-width: 100%;
+    margin: auto;
+    cursor: zoom-in;
+}
+
+.nig_canvas:has(img[src]:not([src=''])) img {
     display: block;
 }
 
-/* Gallery */
-.nig_gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
-    gap: 6px;
+.nig_canvas:has(img[src]:not([src=''])) svg {
+    display: none;
 }
 
-.nig_gallery_item {
-    position: relative;
-    aspect-ratio: 1;
-    border-radius: 6px;
+.nig_painting {
+    position: absolute;
+    right: 0;
+    bottom: 18px;
+    left: 0;
+    display: none;
+    width: max-content;
+    margin: auto;
+    padding: 6px 16px;
+    border-radius: 16px;
+    background: #3a2340;
+    color: #fff;
+    font: 700 18px/1.3 var(--nig-hand);
+}
+
+.nig_canvas.nig_busy .nig_painting {
+    display: block;
+}
+
+.nig_canvas.nig_busy .nig_painting i {
+    animation: nig-brush 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes nig-brush {
+    from { transform: translateX(-3px) rotate(-14deg); }
+    to { transform: translateX(3px) rotate(14deg); }
+}
+
+.nig_ui .nig_caption {
+    display: -webkit-box;
+    margin: 12px 0 0;
     overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    color: var(--nig-soft-ink);
+    font-family: var(--nig-hand);
+    font-size: 17px;
+    line-height: 1.25;
+    text-align: center;
+}
+
+body[data-nig-look='match'] .nig_ui .nig_caption {
+    font-size: 13px;
+}
+
+/* Stays in reach while the narrow panel scrolls. */
+.nig_ui .nig_create .nig_paint {
+    position: sticky;
+    z-index: 3;
+    bottom: 10px;
+}
+
+.nig_faces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 4px;
+    padding: 8px 0 4px;
+}
+
+.nig_ui .nig_face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 68px;
+    margin: 0;
+    padding: 3px 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--nig-soft-ink);
+    font: 400 13px/1.2 var(--nig-text);
     cursor: pointer;
-    transition: transform 0.2s;
 }
 
-.nig_gallery_item:hover {
-    transform: scale(1.05);
+.nig_face input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
 }
 
-.nig_gallery_item img {
+.nig_face_picture {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 2px solid var(--nig-line);
+    border-radius: 50%;
+    background: var(--nig-tint);
+    color: var(--nig-ink);
+    font-family: var(--nig-hand);
+    font-size: 22px;
+    transition: translate 0.12s;
+}
+
+.nig_face_picture::before {
+    content: attr(data-letter);
+}
+
+.nig_face_picture:is(:has(img), :not([data-letter]))::before {
+    display: none;
+}
+
+.nig_face_picture img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    border-radius: 50%;
     object-fit: cover;
 }
 
-.nig_gallery_item_overlay {
+.nig_ui .nig_face:hover .nig_face_picture {
+    translate: 0 -2px;
+}
+
+/* Switched off: faded. Switched on: a ring, a tick and a bold name. */
+.nig_face:is([aria-pressed='false'], :has(input:not(:checked))) .nig_face_picture img {
+    opacity: 0.55;
+}
+
+.nig_ui .nig_face:is([aria-pressed='true'], :has(input:checked)) {
+    color: var(--nig-ink);
+    font-weight: 800;
+}
+
+.nig_face:is([aria-pressed='true'], :has(input:checked)) .nig_face_picture {
+    box-shadow: 0 0 0 3px var(--nig-accent);
+}
+
+.nig_face:is([aria-pressed='true'], :has(input:checked)) .nig_face_picture::after {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s;
-}
-
-/* Desktop: show on hover */
-@media (hover: hover) {
-    .nig_gallery_item:hover .nig_gallery_item_overlay {
-        opacity: 1;
-        pointer-events: auto;
-    }
-}
-
-/* Touch devices: always show overlay */
-@media (hover: none) {
-    .nig_gallery_item_overlay {
-        opacity: 1;
-        pointer-events: auto;
-        background: rgba(0, 0, 0, 0.5);
-    }
-}
-
-/* Mobile: show overlay on tap (via .touched class added by JS) */
-.nig_gallery_item.touched .nig_gallery_item_overlay {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.nig_gallery_view {
-    color: white;
-    font-size: 1em;
-    padding: 8px;
-    cursor: pointer;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(52, 152, 219, 0.9);
+    right: -6px;
+    bottom: -4px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
-    transition: transform 0.15s, background 0.15s;
-}
-
-.nig_gallery_view:hover,
-.nig_gallery_view:active {
-    background: rgba(52, 152, 219, 1);
-    transform: scale(1.1);
-}
-
-.nig_gallery_delete {
-    color: white;
-    font-size: 1em;
-    padding: 8px;
-    cursor: pointer;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 107, 107, 0.9);
-    border-radius: 50%;
-    transition: transform 0.15s, background 0.15s;
-}
-
-.nig_gallery_delete:hover,
-.nig_gallery_delete:active {
-    background: rgba(255, 107, 107, 1);
-    transform: scale(1.1);
-}
-
-.nig_gallery_empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 30px;
-    color: var(--SmartThemeQuoteColor);
+    background: var(--nig-accent);
+    color: var(--nig-on-accent);
+    content: '✓';
+    font: 800 13px/20px var(--nig-text);
     text-align: center;
-    gap: 8px;
 }
 
-.nig_gallery_empty i {
-    font-size: 2em;
-    opacity: 0.5;
-}
-
-.nig_gallery_empty small {
-    font-size: 0.85em;
-    opacity: 0.7;
-}
-
-/* Logs */
-.nig_logs_toolbar {
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin: 10px 0 12px;
-}
-
-.nig_logs_toolbar .nig_button_row {
-    margin-left: auto;
-}
-
-.nig_logs_toolbar .nig_button_row .menu_button {
-    flex: 0 0 auto;
-}
-
-.nig_checkbox_compact {
-    margin: 0;
-    padding: 4px 6px;
-    align-items: center;
-}
-
-.nig_checkbox_compact .nig_checkbox_mark {
-    margin-top: 0;
-}
-
-.nig_checkbox_compact .nig_checkbox_label {
-    flex-direction: row;
-    align-items: center;
-}
-
-.nig_logs_list {
-    height: 420px;
-    overflow-y: auto !important;
-    display: block;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 8px;
-    padding: 8px;
-    background: rgba(0,0,0,0.2);
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-}
-
-.nig_log_item {
-    margin-bottom: 8px;
-    border: 1px solid var(--SmartThemeBorderColor);
-    border-radius: 6px;
-    background: rgba(0,0,0,0.2);
+.nig_face_name {
+    max-width: 100%;
     overflow: hidden;
-}
-
-.nig_log_item:last-child {
-    margin-bottom: 0;
-}
-
-.nig_log_head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    font-size: 0.8em;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-    background: rgba(255,255,255,0.03);
-}
-
-.nig_log_toggle {
-    margin-left: auto;
-    border: 1px solid var(--SmartThemeBorderColor);
-    background: rgba(255,255,255,0.04);
-    color: var(--SmartThemeBodyColor);
-    border-radius: 5px;
-    padding: 2px 8px;
-    font-size: 0.75em;
-    cursor: pointer;
-}
-
-.nig_log_toggle:hover {
-    background: rgba(255,255,255,0.12);
-}
-
-.nig_log_time {
-    color: var(--SmartThemeQuoteColor);
-    opacity: 0.9;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.nig_log_level {
-    font-size: 0.75em;
-    line-height: 1;
-    padding: 3px 6px;
-    border-radius: 999px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
+.nig_face_add .nig_face_picture {
+    border-style: dashed;
+    background: none;
+    font-size: 16px;
 }
 
-.nig_log_level.debug {
-    background: rgba(108, 117, 125, 0.25);
-    color: #d0d4d8;
+.nig_shapes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
 }
 
-.nig_log_level.info {
-    background: rgba(52, 152, 219, 0.25);
-    color: #8fd2ff;
+.nig_shapes + .nig_two {
+    margin-top: 12px;
 }
 
-.nig_log_level.warn {
-    background: rgba(240, 173, 78, 0.25);
-    color: #ffd08a;
-}
-
-.nig_log_level.error {
-    background: rgba(255, 107, 107, 0.25);
-    color: #ff9d9d;
-}
-
-.nig_log_event {
-    color: var(--SmartThemeBodyColor);
-    font-weight: 600;
-    word-break: break-word;
-}
-
-.nig_log_details {
-    margin: 0;
-    padding: 8px;
-    font-size: 0.78em;
-    line-height: 1.35;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: var(--SmartThemeQuoteColor);
-    overflow: visible;
-}
-
-/* Popups */
-.nig_popup_overlay {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    background: rgba(0, 0, 0, 0.85) !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    z-index: 999999 !important;
-    /* Mobile: allow scrolling if content overflows */
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.nig_popup {
-    background: var(--SmartThemeBlurTintColor);
-    border-radius: 12px;
-    max-width: 90vw;
-    max-height: 90vh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    /* Mobile: ensure popup doesn't get cut off */
-    margin: 20px;
-}
-
-.nig_popup_header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-}
-
-.nig_popup_close {
-    cursor: pointer;
-    padding: 8px 12px;
-    font-size: 1.2em;
-    opacity: 0.7;
-    /* Larger touch target */
-    min-width: 44px;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.nig_popup_close:hover,
-.nig_popup_close:active {
-    opacity: 1;
-}
-
-.nig_popup img {
-    max-width: 100%;
-    max-height: 70vh;
-    object-fit: contain;
-}
-
-.nig_popup_prompt {
-    padding: 12px 16px;
-    font-size: 0.9em;
-    color: var(--SmartThemeQuoteColor);
-    border-top: 1px solid var(--SmartThemeBorderColor);
-    max-height: 80px;
-    overflow-y: auto;
-}
-
-/* Error Popup */
-.nig_error_overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000001 !important;
-}
-
-/* Keep notifications above Pawtrait overlays */
-#toast-container {
-    z-index: 1000002 !important;
-}
-
-.nig_error_popup {
-    background: var(--SmartThemeBlurTintColor);
-    border: 2px solid #ff6b6b;
-    border-radius: 12px;
-    max-width: 450px;
-    width: 90%;
-}
-
-.nig_error_header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-    color: #ff6b6b;
-    font-weight: 600;
-}
-
-.nig_error_body {
-    padding: 16px;
-    word-break: break-word;
-    font-size: 0.95em;
-}
-
-.nig_error_footer {
-    padding: 12px 16px;
-    border-top: 1px solid var(--SmartThemeBorderColor);
-    display: flex;
-    justify-content: flex-end;
-}
-
-/* Confirm Popup */
-.nig_confirm_popup {
-    background: var(--SmartThemeBlurTintColor);
-    border: 2px solid var(--SmartThemeBorderColor);
-    border-radius: 12px;
-    max-width: 350px;
-    width: 90%;
-}
-
-.nig_confirm_header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-    color: #ff6b6b;
-    font-weight: 600;
-}
-
-.nig_confirm_body {
-    padding: 16px;
-    font-size: 0.95em;
-    color: var(--SmartThemeBodyColor);
-}
-
-.nig_confirm_footer {
-    padding: 12px 16px;
-    border-top: 1px solid var(--SmartThemeBorderColor);
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-}
-
-.nig_confirm_cancel {
-    background: var(--SmartThemeBorderColor);
-}
-
-.nig_confirm_delete {
-    background: #ff6b6b !important;
-    color: white !important;
-}
-
-.nig_confirm_delete:hover {
-    background: #ff5252 !important;
-}
-
-/* Message Button */
-.nig_message_edit {
-    color: #3498db !important;
-    cursor: pointer;
-    /* Ensure it's clickable on mobile */
-    -webkit-tap-highlight-color: rgba(52, 152, 219, 0.3);
-}
-
-.nig_message_edit:hover,
-.nig_message_edit:active {
-    color: #2980b9 !important;
-}
-
-.nig_busy {
-    pointer-events: none;
-    opacity: 0.6;
-}
-
-#nig_generate_btn.generating {
-    pointer-events: none;
-    opacity: 0.6;
-}
-
-/* Prompt Preview */
-#nig_prompt_preview {
-    font-family: monospace;
-    font-size: 0.8em;
-    background: rgba(0,0,0,0.2);
-    resize: vertical;
-}
-
-/* Edit Popup */
-.nig_edit_overlay {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    background: rgba(0, 0, 0, 0.85) !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    z-index: 999999 !important;
-}
-
-.nig_edit_popup {
-    background: var(--SmartThemeBlurTintColor);
-    border-radius: 12px;
-    width: 90%;
-    max-width: 600px;
-    max-height: 90vh;
-    max-height: 90dvh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.nig_edit_header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor);
-    font-weight: 600;
-}
-
-.nig_edit_header i:first-child {
-    margin-right: 8px;
-    color: #3498db;
-}
-
-.nig_edit_close {
-    cursor: pointer;
-    padding: 4px 8px;
-    opacity: 0.7;
-}
-
-.nig_edit_close:hover {
-    opacity: 1;
-}
-
-.nig_edit_body {
-    padding: 18px;
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0; /* Important for flex overflow */
-}
-
-.nig_edit_section {
-    margin-bottom: 18px;
-}
-
-.nig_edit_section:last-child {
-    margin-bottom: 0;
-}
-
-.nig_edit_section > label {
-    display: block;
-    font-weight: 500;
-    margin-bottom: 8px;
-    font-size: 0.9em;
-}
-
-.nig_edit_section textarea {
-    width: 100%;
-    resize: vertical;
-    font-size: 0.9em;
-}
-
-.nig_edit_footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 14px 18px;
-    border-top: 1px solid var(--SmartThemeBorderColor);
-}
-
-/* Avatar Options */
-.nig_avatar_options {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.nig_avatar_option {
+.nig_ui .nig_shape {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
-    padding: 10px;
-    border-radius: 8px;
+    min-width: 0;
+    height: 66px;
+    margin: 0;
+    padding: 6px 2px 8px;
+    border: 2px solid var(--nig-line);
+    border-radius: var(--nig-round);
+    background: var(--nig-card);
+    color: var(--nig-ink);
+    font: 600 13px/1.2 var(--nig-text);
     cursor: pointer;
-    transition: background 0.2s;
-    border: 2px solid transparent;
 }
 
-.nig_avatar_option:hover {
-    background: rgba(255,255,255,0.05);
+.nig_ui .nig_shape small {
+    color: inherit;
+    opacity: 1;
+    font-size: 12px;
+    font-weight: 400;
 }
 
-.nig_avatar_option:has(input:checked) {
-    border-color: #3498db;
-    background: rgba(52, 152, 219, 0.1);
+.nig_ui .nig_shape:hover {
+    background: var(--nig-tint);
 }
 
-.nig_avatar_option input {
+.nig_ui .nig_shape[aria-pressed='true'] {
+    background: var(--nig-pick);
+    color: var(--nig-on-pick);
+    font-weight: 800;
+}
+
+.nig_shape_icon {
+    border: 2px solid currentcolor;
+    border-radius: 3px;
+}
+
+.nig_shape i {
+    margin-bottom: 2px;
+    font-size: 17px;
+}
+
+.nig_chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.nig_chips:empty {
     display: none;
 }
 
-.nig_avatar_option img {
-    width: 60px;
-    height: 60px;
-    border-radius: 8px;
-    object-fit: cover;
+.nig_ui .nig_chip {
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--nig-tint);
+    color: var(--nig-ink);
+    font: 600 14px/1.4 var(--nig-text);
+    cursor: pointer;
 }
 
-.nig_avatar_placeholder {
-    width: 60px;
-    height: 60px;
-    border-radius: 8px;
+/* ── Characters ── */
+
+.nig_list {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255,255,255,0.08);
-    color: var(--SmartThemeQuoteColor);
-}
-
-.nig_avatar_option span {
-    font-size: 0.8em;
-    color: var(--SmartThemeQuoteColor);
-}
-
-.nig_warning {
-    color: #f0ad4e !important;
-    display: block;
-    margin-top: 8px;
-}
-
-/* Edit Prompt Actions */
-.nig_edit_prompt_actions {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--SmartThemeBorderColor);
-}
-
-.nig_edit_buttons {
-    display: flex;
+    flex-direction: column;
     gap: 6px;
 }
 
-.nig_edit_buttons .menu_button {
-    padding: 4px 10px;
-}
-
-#nig_char_card_preview {
-    margin-top: 10px;
-    border-left: 3px solid var(--SmartThemeQuoteColor);
-}
-
-/* Saved Characters List */
-.nig_saved_list {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--SmartThemeBorderColor);
+.nig_list:empty {
+    display: none;
 }
 
 .nig_saved_item {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 8px;
-    padding: 8px;
-    margin-bottom: 4px;
-    background: rgba(0,0,0,0.2);
-    border-radius: 6px;
-    transition: background 0.2s;
-}
-
-.nig_saved_item:hover {
-    background: rgba(255,255,255,0.05);
+    column-gap: 8px;
+    padding: 6px 0 6px 4px;
+    border-top: 2px dashed var(--nig-faint-line);
 }
 
 .nig_saved_name {
-    font-weight: 600;
-    min-width: 100px;
-    color: var(--SmartThemeBodyColor);
+    font-weight: 700;
 }
 
 .nig_saved_desc {
-    flex: 1;
-    font-size: 0.85em;
-    color: var(--SmartThemeQuoteColor);
+    grid-row: 2;
     overflow: hidden;
+    color: var(--nig-soft-ink);
+    font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .nig_saved_actions {
     display: flex;
-    gap: 8px;
-    align-items: center;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    gap: 4px;
 }
 
-.nig_saved_actions i {
-    padding: 4px;
+/* ── Gallery ── */
+
+.nig_gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    gap: 16px;
+    padding: 10px 4px;
+}
+
+.nig_gallery:empty {
+    display: none;
+}
+
+.nig_gallery_item {
+    position: relative;
+    padding: 5px 5px 14px;
+    background: var(--nig-photo);
+    box-shadow: 3px 4px 0 var(--nig-photo-shadow);
+    rotate: -1.2deg;
+    transition: rotate 0.15s, scale 0.15s;
+}
+
+body:not([data-nig-look='match']) .nig_gallery_item {
+    outline: 2px solid var(--nig-shadow);
+}
+
+.nig_gallery_item:nth-child(3n + 2) {
+    rotate: 1.4deg;
+}
+
+.nig_gallery_item:nth-child(4n) {
+    rotate: 0.4deg;
+}
+
+.nig_gallery_item::before {
+    position: absolute;
+    z-index: 1;
+    top: -8px;
+    left: calc(50% - 22px);
+    width: 44px;
+    height: 15px;
+    background: rgb(125 200 220 / 78%);
+    content: '';
+    rotate: -4deg;
+}
+
+.nig_gallery_item:nth-child(2n)::before {
+    background: rgb(255 196 84 / 82%);
+    rotate: 5deg;
+}
+
+.nig_gallery_item:hover {
+    z-index: 2;
+    rotate: 0deg;
+    scale: 1.05;
+}
+
+body[data-nig-look='match'] .nig_gallery_item {
+    padding: 0;
+    rotate: none;
+}
+
+.nig_ui .nig_gallery_view {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    aspect-ratio: 1;
+    cursor: zoom-in;
+}
+
+.nig_gallery_view img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.nig_gallery_badge {
+    position: absolute;
+    bottom: 2px;
+    left: 8px;
+    color: #75577a;
+    font-size: 9px;
+    pointer-events: none;
+}
+
+.nig_ui .nig_gallery_delete {
+    position: absolute;
+    right: 8px;
+    bottom: 18px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 2px solid #3a2340;
+    border-radius: 50%;
+    background: #fff8fa;
+    color: #b3261e;
+    font-size: 13px;
     cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s;
 }
 
-.nig_saved_actions i:hover {
-    opacity: 1;
+/* With a mouse, the delete button waits until the picture is pointed at. */
+@media (hover: hover) {
+    .nig_gallery_item:not(:hover, :focus-within) .nig_gallery_delete {
+        opacity: 0;
+    }
 }
 
-.nig_edit_char_desc,
-.nig_edit_persona_desc {
-    color: #3498db;
+.nig_empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 28px 12px;
+    color: var(--nig-soft-ink);
+    text-align: center;
 }
 
-.nig_delete_char_desc,
-.nig_delete_persona_desc {
-    color: #ff6b6b;
+.nig_empty i {
+    color: var(--nig-faint-line);
+    font-size: 40px;
 }
 
-
-/* Disabled button state - custom class to avoid ST interference */
-.nig_btn_disabled {
-    pointer-events: none !important;
-    opacity: 0.5 !important;
-    cursor: not-allowed !important;
+.nig_empty span {
+    font-family: var(--nig-hand);
+    font-size: var(--nig-title-size);
 }
 
-/* Studio Tab Styles */
-.nig_studio_output {
+/* ── Settings ── */
+
+.nig_status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.nig_status_dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--nig-faint-line);
+}
+
+.nig_status.connected .nig_status_dot {
+    background: var(--nig-good);
+}
+
+.nig_status.error .nig_status_dot {
+    background: var(--nig-danger);
+}
+
+.nig_ui #nig_model_info {
+    margin-top: 4px;
+}
+
+.nig_preview img {
+    display: block;
+    max-width: 100%;
+}
+
+.nig_logs {
+    height: 380px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.nig_log_item {
+    border-top: 1px solid var(--nig-faint-line);
+}
+
+.nig_log_head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 6px 2px;
+    font-size: 13px;
+}
+
+.nig_log_time {
+    color: var(--nig-soft-ink);
+    font-size: 12px;
+}
+
+.nig_log_level {
+    padding: 0 7px;
     border-radius: 8px;
-    overflow: hidden;
-    background: rgba(0, 0, 0, 0.2);
-    min-height: 200px;
+    background: var(--nig-tint);
+    font-size: 12px;
+}
+
+.nig_log_level.warn,
+.nig_log_level.error {
+    background: var(--nig-danger);
+    color: var(--nig-paper);
+    font-weight: 700;
+}
+
+body[data-nig-look='match'] .nig_log_level:is(.warn, .error) {
+    color: #111;
+}
+
+.nig_log_event {
+    flex: 1 1 150px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.nig_ui .nig_log_toggle {
+    padding: 2px 6px;
+    border: 0;
+    background: none;
+    color: var(--nig-accent);
+    font: 700 13px/1.4 var(--nig-text);
+    cursor: pointer;
+}
+
+.nig_ui .nig_log_details {
+    margin: 0 0 8px;
+    padding: 8px;
+    background: var(--nig-tint);
+    color: var(--nig-ink);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* ── Wide panel: SillyBunny's shell and the large window ── */
+
+@container nig-panel (min-width: 700px) {
+    .nig_tabs {
+        display: flex;
+        gap: 8px;
+    }
+
+    .nig_ui .nig_tab {
+        flex-direction: row;
+        gap: 8px;
+        padding: 8px 16px 11px;
+        font-size: 15px;
+    }
+
+    .nig_create {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 36px;
+    }
+
+    .nig_ui .nig_easel {
+        position: sticky;
+        top: 0;
+    }
+
+    .nig_ui .nig_canvas {
+        --nig-picture-height: 540px;
+    }
+
+    .nig_ui .nig_canvas svg {
+        height: 400px;
+    }
+
+    .nig_ui .nig_create .nig_paint {
+        position: static;
+    }
+
+    .nig_columns {
+        display: block;
+        columns: 2;
+        column-gap: 20px;
+    }
+
+    .nig_ui .nig_columns > * {
+        margin-bottom: 18px;
+        break-inside: avoid;
+    }
+
+    .nig_ui .nig_gallery {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 22px;
+    }
+}
+
+/* ── Popups ── */
+
+.nig_edit_overlay,
+.nig_popup_overlay,
+.nig_error_overlay {
+    position: fixed;
+    z-index: 999999;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 16px;
+    background: rgb(25 17 34 / 70%);
 }
-.nig_studio_output img {
-    width: 100%;
-    display: block;
+
+.nig_error_overlay {
+    z-index: 1000001;
 }
-.nig_studio_output img[src=""] {
-    display: none;
+
+/* Keep notifications above Pawtrait's popups. */
+#toast-container {
+    z-index: 1000002 !important;
 }
-.nig_studio_output:not(:has(img[src])):after,
-.nig_studio_output:has(img[src=""]):after {
-    content: 'Your image will appear here';
-    color: var(--SmartThemeQuoteColor);
-    opacity: 0.5;
-    font-size: 0.9em;
-}
-.nig_edit_prompt_actions {
+
+.nig_sheet {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    width: min(620px, 100%);
+    max-height: 100%;
+    overflow: hidden;
+    border: 2px solid var(--nig-line);
+    border-radius: 14px;
+    background: var(--nig-paper);
+}
+
+.nig_small_sheet {
+    width: min(420px, 100%);
+}
+
+.nig_popup {
+    width: auto;
+    max-width: min(900px, 100%);
+}
+
+.nig_sheet_head {
+    display: flex;
+    flex: none;
     align-items: center;
-    margin-top: 4px;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 18px;
+    font-family: var(--nig-hand);
+    font-size: calc(var(--nig-title-size) * 1.15);
+    font-weight: 700;
+    line-height: 1.2;
 }
-.nig_edit_buttons {
+
+.nig_sheet_body {
     display: flex;
-    gap: 4px;
+    flex: 1;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    padding: 0 18px 18px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
 }
-.nig_collapsible {
-    cursor: pointer;
-    user-select: none;
+
+.nig_ui .nig_error_body {
+    display: block;
+    white-space: pre-wrap;
 }
-.nig_collapsible:hover {
-    opacity: 0.8;
+
+.nig_sheet_foot {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 22px 18px 18px;
+    border-top: 2px dashed var(--nig-faint-line);
 }
-.nig_collapse_icon {
-    margin-left: auto;
-    transition: transform 0.2s;
+
+.nig_sheet_foot .nig_paint {
+    min-width: 150px;
 }
-.nig_collapse_icon.expanded {
-    transform: rotate(180deg);
+
+.nig_popup > img {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 68vh;
+    margin: 0 18px;
+    object-fit: contain;
 }
-.nig_gallery_badge {
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    font-size: 0.7em;
-    background: rgba(0, 0, 0, 0.6);
-    border-radius: 4px;
-    padding: 2px 4px;
+
+.nig_popup_prompt {
+    flex: none;
+    max-height: 84px;
+    margin: 12px 18px;
+    overflow-y: auto;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+/* ── Button on messages ── */
+
+.nig_message_edit {
+    color: #ff7fab;
+}
+
+.mes_button.nig_busy {
+    opacity: 0.6;
     pointer-events: none;
 }
-.nig_studio_seed_info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 3px;
-}
-.nig_studio_last_seed {
-    font-size: 0.8em;
-    color: var(--SmartThemeQuoteColor);
-    cursor: pointer;
-    opacity: 0.8;
-}
-.nig_studio_last_seed:hover {
-    opacity: 1;
-    text-decoration: underline;
-}
 
-/* Mobile Responsive Styles */
-@media (max-width: 768px) {
-    /* Tabs - stack or scroll horizontally */
-    .nig_tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        padding-bottom: 5px;
-    }
+/* ── Small screens and touch ── */
 
-    .nig_tab_break {
-        display: none;
-    }
-
-    .nig_tabs::-webkit-scrollbar {
-        display: none;
-    }
-
-    .nig_tab {
-        flex: 0 0 auto;
-        padding: 8px 10px;
-        font-size: 0.8em;
-        white-space: nowrap;
-    }
-
-    .nig_tab i {
-        display: none;
-    }
-
-    /* Sections */
-    .nig_section {
-        padding: 10px;
-        margin-bottom: 10px;
-    }
-
-    .nig_section_title {
-        font-size: 0.85em;
-    }
-
-    /* Fields */
-    .nig_field label {
-        font-size: 0.8em;
-    }
-
-    .nig_hint {
-        font-size: 0.75em;
-    }
-
-    /* Buttons */
-    .nig_button_row {
-        flex-direction: column;
-        gap: 6px;
-    }
-
-    .nig_button_row .menu_button {
-        width: 100%;
-    }
-
-    .nig_logs_toolbar .nig_button_row {
-        flex-direction: row;
-        width: auto;
-        margin-left: 0;
-    }
-
-    .nig_logs_toolbar .nig_button_row .menu_button {
-        width: auto;
-    }
-
-    .nig_full_btn {
-        font-size: 0.85em;
-        padding: 10px !important;
-    }
-
-    /* Checkboxes */
-    .nig_checkbox {
-        padding: 6px;
-    }
-
-    .nig_checkbox_label {
-        font-size: 0.85em;
-    }
-
-    .nig_checkbox_label small {
-        font-size: 0.75em;
-    }
-
-    /* Gallery - larger items on mobile */
-    .nig_gallery {
-        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-        gap: 8px;
-    }
-
-    .nig_gallery_item {
-        /* Ensure touch targets are large enough */
-        min-height: 80px;
-    }
-
-    .nig_logs_list {
-        height: 320px;
-    }
-
-    .nig_gallery_view,
-    .nig_gallery_delete {
-        width: 40px;
-        height: 40px;
-        font-size: 1.1em;
-    }
-
-    /* Edit Popup - Full screen on mobile */
+@media (max-width: 600px) {
+    .nig_window,
     .nig_edit_overlay {
-        padding: 0 !important;
-        align-items: flex-start !important;
-        overflow: hidden !important;
+        padding: 0;
     }
 
+    .nig_window .nig_panel,
     .nig_edit_popup {
-        width: 100% !important;
-        max-width: 100% !important;
-        height: 100vh !important;
-        height: 100dvh !important;
-        max-height: 100vh !important;
-        max-height: 100dvh !important;
-        border-radius: 0 !important;
-        margin: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-    }
-
-    .nig_edit_header {
-        padding: 10px 12px !important;
-        flex-shrink: 0 !important;
-    }
-
-    .nig_edit_close {
-        min-width: 44px;
-        min-height: 44px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .nig_edit_body {
-        padding: 12px !important;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch;
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-    }
-
-    .nig_edit_section {
-        margin-bottom: 12px !important;
-    }
-
-    .nig_edit_section textarea {
-        font-size: 16px !important; /* Prevent iOS zoom */
-    }
-
-    #nig_edit_prompt {
-        min-height: 80px !important;
-        max-height: 120px !important;
-    }
-
-    .nig_edit_footer {
-        padding: 10px 12px !important;
-        flex-wrap: wrap;
-        gap: 8px;
-        flex-shrink: 0 !important;
-        border-top: 1px solid var(--SmartThemeBorderColor);
-        background: var(--SmartThemeBlurTintColor);
-    }
-
-    .nig_edit_footer .menu_button {
-        flex: 1;
-        min-width: 80px;
-        justify-content: center;
-        min-height: 44px;
-        font-size: 0.9em;
-    }
-
-    /* Avatar options - smaller on mobile */
-    .nig_avatar_options {
-        gap: 6px;
-        flex-wrap: wrap;
-    }
-
-    .nig_avatar_option {
-        padding: 6px;
-    }
-
-    .nig_avatar_option img {
-        width: 45px !important;
-        height: 45px !important;
-    }
-
-    .nig_avatar_placeholder {
-        width: 45px !important;
-        height: 45px !important;
-    }
-
-    .nig_avatar_option span {
-        font-size: 0.65em !important;
-    }
-
-    /* Edit prompt actions */
-    .nig_edit_prompt_actions {
-        flex-direction: column;
-        gap: 8px;
-        align-items: stretch;
-    }
-
-    .nig_edit_buttons {
-        justify-content: flex-end;
-    }
-
-    /* Error popup */
-    .nig_error_popup {
-        width: 95%;
-        max-width: 95%;
-    }
-
-    .nig_error_close {
-        min-height: 44px;
-    }
-
-    /* Image popup - better mobile sizing */
-    .nig_popup {
-        width: 95%;
-        max-width: 95%;
-        margin: 10px;
-    }
-
-    .nig_popup img {
-        max-height: 60vh;
         width: 100%;
-        object-fit: contain;
+        height: 100dvh;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
     }
 
-    .nig_popup_prompt {
-        max-height: 100px;
-        font-size: 0.85em;
+    .nig_window .nig_panel {
+        padding: 14px 16px 24px;
     }
 
-    /* Range slider */
-    .nig_range_container {
-        gap: 8px;
-    }
-
-    /* Input group */
-    .nig_input_group {
-        flex-wrap: nowrap;
-    }
-
-    .nig_input_btn {
-        padding: 8px 10px;
-        min-width: 44px;
-        min-height: 44px;
+    .nig_sheet_foot .nig_paint {
+        flex: 1;
     }
 }
 
-/* Extra small screens */
-@media (max-width: 480px) {
-    .nig_tab {
-        padding: 6px 8px;
-        font-size: 0.75em;
+@media (pointer: coarse) {
+    .nig_ui .nig_btn,
+    .nig_ui .nig_input {
+        min-height: 44px;
     }
 
-    .nig_section {
-        padding: 8px;
-    }
-
-    .nig_avatar_option img {
-        width: 40px;
-        height: 40px;
-    }
-
-    .nig_avatar_placeholder {
-        width: 40px;
-        height: 40px;
-    }
-
-    .nig_gallery {
-        grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
-        gap: 6px;
-    }
-
-    .nig_gallery_item {
-        min-height: 70px;
-    }
-
-    #nig_edit_prompt {
-        font-size: 16px; /* Prevent zoom on iOS */
-    }
-
-    .nig_edit_section textarea {
+    /* Smaller text makes iPhones zoom in. */
+    .nig_ui .nig_input {
         font-size: 16px;
     }
 
-    select.text_pole,
-    input.text_pole {
-        font-size: 16px; /* Prevent zoom on iOS */
-    }
-
-    /* Popup adjustments for small screens */
-    .nig_popup {
-        width: 100%;
-        max-width: 100%;
-        margin: 0;
-        border-radius: 0;
-        max-height: 100vh;
-    }
-
-    .nig_popup img {
-        max-height: 50vh;
-    }
-
-    .nig_popup_header {
-        padding: 10px 12px;
-    }
-
-    .nig_popup_prompt {
-        padding: 10px 12px;
-        max-height: 80px;
+    .nig_ui .nig_icon_btn,
+    .nig_ui .nig_gallery_delete {
+        width: 44px;
+        height: 44px;
     }
 }
 
-/* Touch device specific - ensure buttons are tappable */
-@media (pointer: coarse) {
-    .nig_gallery_view,
-    .nig_gallery_delete {
-        width: 44px;
-        height: 44px;
-        font-size: 1.2em;
-    }
-
-    .nig_popup_close,
-    .nig_edit_close,
-    .nig_error_close {
-        min-width: 48px;
-        min-height: 48px;
-    }
-
-    .menu_button {
-        min-height: 44px;
+@media (prefers-reduced-motion: reduce) {
+    .nig_ui *,
+    .nig_ui *::before,
+    .nig_ui *::after {
+        animation: none !important;
+        transition: none !important;
     }
 }

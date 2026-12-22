@@ -5,366 +5,251 @@
 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
 </div>
 <div class="inline-drawer-content">
+<div id="nig_panel_home">
+<div class="nig_ui nig_panel" id="nig_panel">
+<header class="nig_head">
+<span class="nig_brand"><i class="fa-solid fa-paw"></i> Pawtrait</span>
+<button type="button" class="nig_link" id="nig_model_chip" title="Change the model"></button>
+<span class="nig_spacer"></span>
+<button type="button" class="nig_btn" id="nig_window_btn"><i class="fa-solid fa-expand"></i><span>Open big</span></button>
+</header>
+<nav class="nig_tabs" role="tablist">
+<button type="button" role="tab" class="nig_tab active" data-tab="create" aria-selected="true"><i class="fa-solid fa-paintbrush"></i><span>Create</span></button>
+<button type="button" role="tab" class="nig_tab" data-tab="characters" aria-selected="false"><i class="fa-solid fa-users"></i><span>Characters</span></button>
+<button type="button" role="tab" class="nig_tab" data-tab="gallery" aria-selected="false"><i class="fa-solid fa-images"></i><span>Gallery</span></button>
+<button type="button" role="tab" class="nig_tab" data-tab="settings" aria-selected="false"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
+</nav>
 
-<div class="nig_tabs">
-<div class="nig_tab active" data-tab="connection"><i class="fa-solid fa-plug"></i> Connection</div>
-<div class="nig_tab" data-tab="characters"><i class="fa-solid fa-users"></i> Characters</div>
-<div class="nig_tab" data-tab="active"><i class="fa-solid fa-user-check"></i> Active</div>
-<div class="nig_tab" data-tab="studio"><i class="fa-solid fa-palette"></i> Studio</div>
-<div class="nig_tab_break" aria-hidden="true"></div>
-<div class="nig_tab" data-tab="generation"><i class="fa-solid fa-sliders"></i> Generation</div>
-<div class="nig_tab" data-tab="gallery"><i class="fa-solid fa-images"></i> Gallery</div>
-<div class="nig_tab" data-tab="logs"><i class="fa-solid fa-file-lines"></i> Logs</div>
+<div class="nig_tab_content active" data-tab="create" role="tabpanel" aria-label="Create">
+<div class="nig_create">
+<div class="nig_easel" id="nig_studio_output_section">
+<button type="button" class="nig_canvas" id="nig_studio_canvas" title="View large">
+<svg class="nig_cat" viewBox="0 0 300 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<rect width="300" height="260" class="nig_cat_sky"></rect><path d="M0 0H300V120C240 90 205 150 150 118S50 95 0 140Z" class="nig_cat_sky2"></path>
+<path d="M52 260C58 205 96 186 150 186S242 205 248 260Z" fill="#b8265f"></path><path d="M150 186C204 186 242 205 248 260H172C186 232 176 204 150 186Z" fill="#941a4a"></path>
+<path d="M66 190C58 176 78 172 80 180C80 164 102 164 104 174C108 160 128 162 130 172C136 160 158 160 164 172C168 160 190 160 194 172C200 162 220 166 220 180C226 172 242 178 234 192C246 198 236 212 226 208C222 222 202 222 198 212C190 226 170 224 166 214C158 226 140 226 134 214C128 226 108 224 102 212C96 222 78 220 74 208C62 212 54 198 66 190Z" fill="#fff"></path>
+<path d="M80 180L96 208M104 174L116 212M130 172L138 214M164 172L160 214M194 172L182 214M220 180L204 208" stroke="#d5cadb" stroke-width="3" stroke-linecap="round" fill="none"></path>
+<path d="M92 128C88 96 88 62 96 40C112 48 126 60 134 72C144 69 158 69 168 72C176 60 190 48 206 40C214 62 212 96 208 128C206 162 182 184 150 184S94 162 92 128Z" fill="#f6a873"></path>
+<path d="M206 40C214 62 212 96 208 128C206 162 182 184 150 184C182 170 192 132 184 92C182 82 176 76 168 72C176 60 190 48 206 40Z" fill="#e28a55"></path>
+<path d="M101 54C110 60 118 68 122 76C112 82 106 90 102 98C99 82 99 66 101 54ZM199 54C190 60 182 68 178 76C188 82 194 90 198 98C201 82 201 66 199 54Z" fill="#ef7f95"></path>
+<path d="M142 72C140 84 144 94 150 104C156 94 160 84 158 72ZM124 76C124 86 128 92 133 98C134 88 134 80 132 72ZM176 76C176 86 172 92 167 98C166 88 166 80 168 72Z" fill="#c96c3b"></path>
+<path d="M150 136C170 134 180 146 178 158C176 172 162 178 150 178S124 172 122 158C120 146 130 134 150 136Z" fill="#fff"></path>
+<circle cx="124" cy="122" r="13" fill="#ffe07a"></circle><circle cx="176" cy="122" r="13" fill="#ffe07a"></circle><ellipse cx="125" cy="123" rx="6" ry="11" fill="#3a2340"></ellipse><ellipse cx="175" cy="123" rx="6" ry="11" fill="#3a2340"></ellipse><circle cx="121" cy="117" r="3.5" fill="#fff"></circle><circle cx="171" cy="117" r="3.5" fill="#fff"></circle>
+<path d="M142 143H158L150 152Z" fill="#ef7f95"></path><path d="M150 153V159C146 166 138 166 134 162M150 159C154 166 162 166 166 162M112 150L82 144M112 158L84 162M188 150L218 144M188 158L216 162" stroke="#3a2340" stroke-width="2.5" stroke-linecap="round" fill="none"></path>
+</svg>
+<img id="nig_studio_output_image" alt="" />
+<span class="nig_painting"><i class="fa-solid fa-paintbrush"></i> Painting…</span>
+</button>
+<p class="nig_caption" id="nig_studio_caption">Your next picture goes here</p>
 </div>
 
-<div class="nig_tab_content active" data-tab="connection">
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-key"></i> API Credentials</div>
-<div class="nig_field">
-<label for="nig_provider">Provider</label>
-<select id="nig_provider" class="text_pole">
-<option value="nano-gpt">NanoGPT</option>
-<option value="openrouter">OpenRouter</option>
-<option value="linkapi">LinkAPI.ai</option>
-<option value="novelai">NovelAI</option>
-<option value="pollinations">Pollinations.ai</option>
-<option value="custom">Custom</option>
-</select>
-<small class="nig_hint">Choose an API provider. Use "Custom" to supply your own endpoint.</small>
-</div>
-<div class="nig_field" id="nig_endpoint_field" style="display:none;">
-<label for="nig_api_endpoint">Endpoint URL</label>
-<input type="text" id="nig_api_endpoint" class="text_pole" placeholder="https://your-api.com/v1/images/generations" />
-</div>
-<div class="nig_field">
-<label for="nig_api_key">API Key</label>
-<div class="nig_input_group">
-<input type="password" id="nig_api_key" class="text_pole" placeholder="Enter your API key" />
-<div id="nig_toggle_key" class="nig_input_btn" title="Show/Hide"><i class="fa-solid fa-eye"></i></div>
-</div>
-<small class="nig_hint" id="nig_novelai_key_hint" style="display:none;">Use a Persistent API Token, from NovelAI: User Settings &gt; Account.</small>
-</div>
-</div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-cube"></i> Model Selection</div>
-<div class="nig_field">
-<label for="nig_model">Model</label>
-<select id="nig_model" class="text_pole"><option value="">-- Click Fetch Models --</option></select>
-<div id="nig_model_info" class="nig_model_badge"></div>
-</div>
-<div class="nig_field">
-<div id="nig_fetch_models_btn" class="menu_button menu_button_icon nig_full_btn"><i class="fa-solid fa-rotate"></i><span>Fetch Models</span></div>
-</div>
-</div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-circle-info"></i> Connection Status</div>
-<div id="nig_connection_status" class="nig_status"><span class="nig_status_dot"></span><span class="nig_status_text">Not tested</span></div>
-<div id="nig_test_connection_btn" class="menu_button menu_button_icon nig_full_btn"><i class="fa-solid fa-plug-circle-check"></i><span>Test Connection</span></div>
-</div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-robot"></i> AI Summarizer</div>
-<small class="nig_hint" style="margin-bottom:8px;display:block;">Converts roleplay text into image prompts. Does NOT modify your saved descriptions.</small>
-<label class="nig_checkbox">
-<input type="checkbox" id="nig_auto_summarize" /><span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Auto-Summarize Prompts<small>Use AI to create image prompts</small></span>
-</label>
-<div class="nig_field">
-<label for="nig_text_profile">Text AI</label>
-<select id="nig_text_profile" class="text_pole"></select>
-<small class="nig_hint">Used by Summarize, Enhance and Auto negative. Choose one of your connection profiles to use its model and key instead of your image provider's.</small>
-</div>
-<div class="nig_field" id="nig_summarizer_model_field">
-<label for="nig_summarizer_model">Summarizer Model</label>
-<div class="nig_input_group">
-<select id="nig_summarizer_model" class="text_pole">
-<option value="deepseek-chat">DeepSeek Chat</option>
-<option value="gpt-4o-mini">GPT-4o Mini</option>
-<option value="gpt-4.1-nano">GPT-4.1 Nano</option>
-<option value="claude-3-haiku">Claude 3 Haiku</option>
-<option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-</select>
-<div id="nig_fetch_summarizer_models_btn" class="nig_input_btn" title="Fetch Summarizer Models"><i class="fa-solid fa-rotate"></i></div>
-<div id="nig_toggle_summarizer_models_btn" class="nig_input_btn" title="Show All Models"><i class="fa-solid fa-list"></i></div>
-</div>
-<small class="nig_hint">Refresh models from the selected provider. The list button toggles between recommended and all models.</small>
-</div>
+<div class="nig_controls">
+<div class="nig_note" id="nig_setup_note" style="display:none;"><span>Add your API key to start painting.</span><button type="button" class="nig_btn" id="nig_setup_btn">Open settings</button></div>
+
+<div class="nig_card nig_prompt_card">
+<label class="nig_title" for="nig_studio_prompt">What should I paint?</label>
+<textarea id="nig_studio_prompt" class="nig_input" rows="4" placeholder="A cat asleep in a sunny window, watercolor..."></textarea>
+<div class="nig_row">
+<small class="nig_hint"><span id="nig_studio_char_count">0</span> characters</small>
+<span id="nig_studio_format_badge" class="nig_badge"></span>
+<span class="nig_spacer"></span>
+<button type="button" id="nig_studio_clear_prompt_btn" class="nig_btn nig_icon_btn" title="Clear prompt" aria-label="Clear prompt"><i class="fa-solid fa-eraser"></i></button>
+<span class="nig_joined"><button type="button" id="nig_studio_enhance_btn" class="nig_btn nig_soft" title="Let AI rewrite your prompt with more detail"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Enhance</span></button>
+<select id="nig_studio_enhance_length" class="nig_input" title="How much detail Enhance adds" aria-label="How much detail Enhance adds"><option value="detailed">Detailed</option>
+<option value="concise">Concise</option></select></span>
 </div>
 </div>
 
-<div class="nig_tab_content" data-tab="characters">
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-user"></i> Character Visual Descriptions</div>
-<small class="nig_hint" style="margin-bottom:10px;display:block;">Select a character to edit their visual description.</small>
-<div class="nig_field">
-<label for="nig_char_select">Select Character</label>
-<div class="nig_input_group">
-<select id="nig_char_select" class="text_pole"><option value="">-- Select a character --</option></select>
-<div id="nig_refresh_chars_btn" class="nig_input_btn" title="Refresh"><i class="fa-solid fa-rotate"></i></div>
+<div>
+<h4 class="nig_title">Starring</h4>
+<div class="nig_faces" id="nig_studio_cast"></div>
+<div class="nig_field" id="nig_studio_char_picker" style="display:none;">
+<select id="nig_studio_char_select" class="nig_input" aria-label="Add a character"></select>
 </div>
-</div>
-<div class="nig_field">
-<label for="nig_char_description">Visual Description for <span id="nig_char_name_label">selected character</span></label>
-<textarea id="nig_char_description" class="text_pole textarea_compact" rows="5" placeholder="Select a character..."></textarea>
-<small class="nig_hint">Auto-loaded from character card. Edit and save to override.</small>
-</div>
-<div class="nig_button_row" style="margin-top:8px;">
-<button type="button" id="nig_save_char_desc_btn" class="menu_button menu_button_icon"><i class="fa-solid fa-floppy-disk"></i><span>Save Custom Description</span></button>
-<button type="button" id="nig_reset_char_desc_btn" class="menu_button menu_button_icon"><i class="fa-solid fa-rotate-left"></i><span>Reset to Card</span></button>
-</div>
-<div id="nig_char_saved_list" class="nig_saved_list"></div>
-</div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-user-pen"></i> User/Persona Visual Descriptions</div>
-<small class="nig_hint" style="margin-bottom:10px;display:block;">Select a persona to edit their visual description.</small>
-<div class="nig_field">
-<label for="nig_persona_select">Select Persona</label>
-<div class="nig_input_group">
-<select id="nig_persona_select" class="text_pole"><option value="">-- Select a persona --</option></select>
-<div id="nig_refresh_personas_btn" class="nig_input_btn" title="Refresh"><i class="fa-solid fa-rotate"></i></div>
-</div>
-</div>
-<div class="nig_field">
-<label for="nig_persona_description">Visual Description for <span id="nig_persona_name_label">selected persona</span></label>
-<textarea id="nig_persona_description" class="text_pole textarea_compact" rows="5" placeholder="Select a persona..."></textarea>
-<small class="nig_hint">Auto-loaded from persona. Edit and save to override.</small>
-</div>
-<div class="nig_button_row" style="margin-top:8px;">
-<button type="button" id="nig_save_persona_desc_btn" class="menu_button menu_button_icon"><i class="fa-solid fa-floppy-disk"></i><span>Save Custom Description</span></button>
-<button type="button" id="nig_reset_persona_desc_btn" class="menu_button menu_button_icon"><i class="fa-solid fa-rotate-left"></i><span>Reset to Persona</span></button>
-</div>
-<div id="nig_persona_saved_list" class="nig_saved_list"></div>
-</div>
+<label class="nig_check"><input type="checkbox" id="nig_studio_use_avatars" /><span>Show the model their pictures<small>Needs a model that accepts reference images</small></span></label>
 </div>
 
-<div class="nig_tab_content" data-tab="active">
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-user-check"></i> Active Characters</div>
-<small class="nig_hint" style="margin-bottom:10px;display:block;">Active characters can be selected in Edit &amp; Generate for reference images and their visual descriptions.</small>
+<div>
+<h4 class="nig_title">Shape</h4>
+<div class="nig_shapes" id="nig_studio_shapes"></div>
+<div class="nig_two" id="nig_studio_shape_more" style="display:none;">
 <div class="nig_field">
-<label for="nig_active_char_select">Add Character</label>
-<div class="nig_input_group">
-<select id="nig_active_char_select" class="text_pole"><option value="">-- Select a character --</option></select>
-<div id="nig_add_active_char_btn" class="nig_input_btn" title="Add Active Character"><i class="fa-solid fa-plus"></i></div>
-</div>
-</div>
-<div id="nig_active_chars_list" class="nig_saved_list"></div>
-</div>
-</div>
-
-<div class="nig_tab_content" data-tab="studio">
-
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-users"></i> Characters</div>
-<small class="nig_hint" style="margin-bottom:10px;display:block;">Added characters are sent to the AI Enhancer as appearance context when you click Enhance. Enable avatar references below to also use their images.</small>
-<div class="nig_field">
-<label for="nig_studio_char_select">Add Character</label>
-<div class="nig_input_group">
-<select id="nig_studio_char_select" class="text_pole"><option value="">-- Add a character --</option></select>
-<div id="nig_studio_add_char_btn" class="nig_input_btn" title="Add Character"><i class="fa-solid fa-plus"></i></div>
-</div>
-</div>
-<div id="nig_studio_chars_list" class="nig_saved_list"></div>
-<small class="nig_hint" id="nig_studio_nai_char_note" style="display:none;">
-<i class="fa-solid fa-circle-info"></i> NAI model active — character details are included via the Enhance step in tag format. Raw description prepend is disabled to prevent format conflicts.
-</small>
-<label class="nig_checkbox" id="nig_studio_include_descriptions_label">
-<input type="checkbox" id="nig_studio_include_descriptions" />
-<span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Include Descriptions in Prompt<small>Prepend character appearance to prompt</small></span>
-</label>
-<label class="nig_checkbox">
-<input type="checkbox" id="nig_studio_use_avatars" />
-<span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Use Avatars as Reference Images<small>Requires compatible model</small></span>
-</label>
-<div class="nig_field" style="margin-top:12px;border-top:1px solid var(--SmartThemeBorderColor);padding-top:12px;">
-<label for="nig_studio_persona_select">Your Persona</label>
-<div class="nig_input_group">
-<select id="nig_studio_persona_select" class="text_pole"><option value="">-- None --</option></select>
-<div id="nig_studio_refresh_persona_btn" class="nig_input_btn" title="Refresh Personas"><i class="fa-solid fa-arrows-rotate"></i></div>
-</div>
-<small class="nig_hint" style="margin-top:6px;display:block;">Your persona's appearance is sent to the AI Enhancer as context when you click Enhance.</small>
-</div>
-<label class="nig_checkbox" id="nig_studio_include_persona_label">
-<input type="checkbox" id="nig_studio_include_persona" />
-<span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Include Persona Description<small>Prepend persona appearance to prompt</small></span>
-</label>
-</div>
-
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-pen-fancy"></i> Prompt</div>
-<div class="nig_field">
-<textarea id="nig_studio_prompt" class="text_pole" rows="5" placeholder="Describe what you want to generate..."></textarea>
-<div class="nig_edit_prompt_actions">
-<small class="nig_hint">Characters: <span id="nig_studio_char_count">0</span></small>
-<div class="nig_edit_buttons">
-<span id="nig_studio_format_badge" class="nig_format_badge nig_format_tags" title="Model expects tag-based prompts">Tags + Prose</span>
-<select id="nig_studio_enhance_length" class="text_pole nig_inline_select" title="Enhance output mode">
-<option value="detailed">Detailed</option>
-<option value="concise">Concise</option>
-</select>
-<div id="nig_studio_enhance_btn" class="menu_button menu_button_icon nig_small_btn" title="Use AI to enhance your prompt">
-<i class="fa-solid fa-wand-magic-sparkles"></i> Enhance
-</div>
-<div id="nig_studio_clear_prompt_btn" class="menu_button menu_button_icon nig_small_btn" title="Clear prompt">
-<i class="fa-solid fa-eraser"></i>
-</div>
-</div>
-</div>
-</div>
-</div>
-
-<div class="nig_section" id="nig_studio_negative_section" style="display:none;">
-<div class="nig_section_title"><i class="fa-solid fa-ban"></i> Undesired Content</div>
-<div class="nig_field">
-<textarea id="nig_studio_negative_prompt" class="text_pole" rows="3" placeholder="lowres, blurry, bad anatomy, bad hands, missing fingers..."></textarea>
-<div style="margin-top:6px;">
-<div id="nig_studio_auto_negative_btn" class="menu_button menu_button_icon nig_small_btn" title="Auto-generate negative prompt from your positive prompt">
-<i class="fa-solid fa-wand-magic-sparkles"></i> Auto
-</div>
-</div>
-</div>
-</div>
-
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-image"></i> Image Settings</div>
-<div class="nig_field">
-<label for="nig_studio_aspect_ratio">Aspect Ratio</label>
-<select id="nig_studio_aspect_ratio" class="text_pole">
-<option value="1:1">1:1 Square</option>
+<label for="nig_studio_aspect_ratio">Aspect ratio</label>
+<select id="nig_studio_aspect_ratio" class="nig_input"><option value="1:1">1:1 Square</option>
 <option value="16:9">16:9 Landscape</option>
-<option value="9:16">9:16 Portrait</option>
-</select>
+<option value="9:16">9:16 Portrait</option></select>
 </div>
 <div class="nig_field" id="nig_studio_image_size_field" style="display:none;">
-<label for="nig_studio_image_size">Image Size / Resolution</label>
-<select id="nig_studio_image_size" class="text_pole"></select>
-</div>
-<div class="nig_field">
-<label for="nig_studio_style_prefix">Style Prefix</label>
-<textarea id="nig_studio_style_prefix" class="text_pole textarea_compact" rows="2" placeholder="e.g. Detailed illustration, anime style"></textarea>
-<div id="nig_studio_reset_style" class="menu_button menu_button_icon nig_small_btn" style="margin-top:4px;">
-<i class="fa-solid fa-rotate-left"></i> Reset
-</div>
-</div>
-<div class="nig_field">
-<label id="nig_studio_artist_label" for="nig_studio_artist_input">Artist / Style Tags</label>
-<div class="nig_input_group">
-<input type="text" id="nig_studio_artist_input" class="text_pole" placeholder="e.g. itzah" />
-<div id="nig_studio_add_artist_btn" class="nig_input_btn" title="Add Artist"><i class="fa-solid fa-plus"></i></div>
-</div>
-<small class="nig_hint">Add artist names for style consistency. Formatted automatically based on the selected model.</small>
-<div id="nig_studio_artists_list" class="nig_saved_list"></div>
-</div>
-<div class="nig_field">
-<label for="nig_studio_max_prompt_length">Max Prompt Length</label>
-<input type="number" id="nig_studio_max_prompt_length" class="text_pole" min="100" max="5000" />
-</div>
-</div>
-
-<div class="nig_section">
-<div class="nig_section_title nig_collapsible" id="nig_studio_enhance_prompt_toggle">
-<i class="fa-solid fa-robot"></i> AI Enhance Prompt
-<i class="fa-solid fa-chevron-down nig_collapse_icon"></i>
-</div>
-<div id="nig_studio_enhance_prompt_body" style="display:none;">
-<div id="nig_studio_general_enhance_field">
-<div class="nig_field">
-<textarea id="nig_studio_enhance_system_prompt" class="text_pole" rows="8" placeholder="System prompt for AI enhancement..."></textarea>
-</div>
-<div class="nig_field" style="display:flex;gap:6px;align-items:center;">
-<div id="nig_studio_reset_enhance_prompt" class="menu_button menu_button_icon nig_small_btn">
-<i class="fa-solid fa-rotate-left"></i> Reset Prompt
-</div>
-</div>
-<small class="nig_hint">Placeholders: <code>{{CHARACTERS}}</code> and <code>{{#if CHARACTERS}}...{{/if}}</code>. Characters block is removed when no characters are selected.</small>
-</div>
-<div id="nig_studio_nai_enhance_field" style="display:none;">
-<div class="nig_field">
-<label for="nig_studio_enhance_system_prompt_nai">NAI Diffusion Enhance Prompt</label>
-<textarea id="nig_studio_enhance_system_prompt_nai" class="text_pole" rows="8"></textarea>
-</div>
-<div class="nig_field" style="display:flex;gap:6px;align-items:center;">
-<div id="nig_studio_reset_nai_enhance_prompt" class="menu_button menu_button_icon nig_small_btn">
-<i class="fa-solid fa-rotate-left"></i> Reset NAI Prompt
-</div>
-</div>
-<small class="nig_hint">Used when an NAI Diffusion model is selected. Expects JSON output with prompt, negative_prompt, and notes fields.</small>
+<label for="nig_studio_image_size">Image size</label>
+<select id="nig_studio_image_size" class="nig_input"></select>
 </div>
 </div>
 </div>
 
-<div class="nig_section" id="nig_studio_advanced_section" style="display:none;">
-<div class="nig_section_title nig_collapsible" id="nig_studio_advanced_toggle">
-<i class="fa-solid fa-sliders"></i> Advanced Settings
-<i class="fa-solid fa-chevron-down nig_collapse_icon"></i>
-</div>
-<div id="nig_studio_advanced_body" style="display:none;">
+<button type="button" id="nig_studio_generate_btn" class="nig_btn nig_paint"><i class="fa-solid fa-paintbrush"></i><span>Paint it</span></button>
+
+<details class="nig_card nig_fold">
+<summary><i class="fa-solid fa-palette"></i> Style and artists</summary>
+<div class="nig_fold_body">
 <div class="nig_field">
-<label for="nig_studio_steps">Steps</label>
-<div class="nig_range_container">
-<input type="range" id="nig_studio_steps" min="1" max="150" value="28" />
-<span id="nig_studio_steps_value" class="nig_range_value">28</span>
+<label for="nig_studio_style_prefix">Style, added to every prompt</label>
+<textarea id="nig_studio_style_prefix" class="nig_input" rows="2" placeholder="e.g. Detailed illustration, anime style"></textarea>
+</div><button type="button" id="nig_studio_reset_style" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset style</span></button><div class="nig_field"><label id="nig_studio_artist_label" for="nig_studio_artist_input">Artist / Style Tags</label><div class="nig_group"><input type="text" id="nig_studio_artist_input" class="nig_input" placeholder="Type a name, then press Enter" /><button type="button" id="nig_studio_add_artist_btn" class="nig_btn nig_icon_btn" title="Add artist" aria-label="Add artist"><i class="fa-solid fa-plus"></i></button></div><div id="nig_studio_artists_list" class="nig_chips"></div></div>
+</div>
+</details>
+
+<details class="nig_card nig_fold" id="nig_studio_negative_section" style="display:none;">
+<summary><i class="fa-solid fa-ban"></i> Things to avoid</summary>
+<div class="nig_fold_body">
+<textarea id="nig_studio_negative_prompt" class="nig_input" rows="3" placeholder="lowres, blurry, bad anatomy, bad hands, missing fingers..."></textarea><button type="button" id="nig_studio_auto_negative_btn" class="nig_btn nig_soft" title="Let AI write this from your prompt"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Write it for me</span></button>
+</div>
+</details>
+
+<details class="nig_card nig_fold">
+<summary><i class="fa-solid fa-user-pen"></i> How characters are described</summary>
+<div class="nig_fold_body">
+<small class="nig_hint" id="nig_studio_nai_char_note" style="display:none;">With this model, descriptions are used only when you press Enhance, which turns them into tags.</small><label class="nig_check" id="nig_studio_include_descriptions_label"><input type="checkbox" id="nig_studio_include_descriptions" /><span>Add character descriptions to the prompt<small>Enhance always uses them</small></span></label><label class="nig_check" id="nig_studio_include_persona_label"><input type="checkbox" id="nig_studio_include_persona" /><span>Add your persona's description to the prompt</span></label><div class="nig_field">
+<label for="nig_studio_persona_select">Your persona</label>
+<div class="nig_group"><select id="nig_studio_persona_select" class="nig_input"></select><button type="button" id="nig_studio_refresh_persona_btn" class="nig_btn nig_icon_btn" title="Refresh personas" aria-label="Refresh personas"><i class="fa-solid fa-arrows-rotate"></i></button></div>
+</div><div class="nig_field">
+<label for="nig_studio_max_prompt_length">Longest prompt, in characters</label>
+<input type="number" id="nig_studio_max_prompt_length" class="nig_input" min="100" max="5000" />
 </div>
 </div>
-<div class="nig_field">
-<label for="nig_studio_guidance">Guidance Scale</label>
-<div class="nig_range_container">
-<input type="range" id="nig_studio_guidance" min="1" max="30" step="0.5" value="5" />
-<span id="nig_studio_guidance_value" class="nig_range_value">5</span>
-</div>
-</div>
-<div class="nig_field">
-<label for="nig_studio_seed">Seed</label>
-<div class="nig_input_group">
-<input type="number" id="nig_studio_seed" class="text_pole" value="-1" />
-<div id="nig_studio_random_seed_btn" class="nig_input_btn" title="Random Seed"><i class="fa-solid fa-dice"></i></div>
-</div>
-<div class="nig_studio_seed_info">
-<small class="nig_hint">-1 for random seed</small>
-<span id="nig_studio_last_seed" class="nig_studio_last_seed" title="Click to use this seed" style="display:none;"></span>
-</div>
-</div>
+</details>
+
+<details class="nig_card nig_fold" id="nig_studio_advanced_section" style="display:none;">
+<summary><i class="fa-solid fa-sliders"></i> Fine-tuning</summary>
+<div class="nig_fold_body">
+<div class="nig_two">
+<div class="nig_field"><label for="nig_studio_steps">Steps <output id="nig_studio_steps_value">28</output></label><input type="range" id="nig_studio_steps" min="1" max="150" value="28" /></div>
+<div class="nig_field"><label for="nig_studio_guidance">Guidance <output id="nig_studio_guidance_value">5</output></label><input type="range" id="nig_studio_guidance" min="1" max="30" step="0.5" value="5" /></div>
+<div class="nig_field"><label for="nig_studio_seed">Seed (-1 is random)</label><div class="nig_group"><input type="number" id="nig_studio_seed" class="nig_input" value="-1" /><button type="button" id="nig_studio_random_seed_btn" class="nig_btn nig_icon_btn" title="Use a random seed" aria-label="Use a random seed"><i class="fa-solid fa-dice"></i></button></div><button type="button" id="nig_studio_last_seed" class="nig_link" title="Use this seed again" style="display:none;"></button></div>
 <div class="nig_field">
 <label for="nig_studio_sampler">Sampler</label>
-<select id="nig_studio_sampler" class="text_pole">
-<option value="euler_ancestral">Euler Ancestral</option>
+<select id="nig_studio_sampler" class="nig_input"><option value="euler_ancestral">Euler Ancestral</option>
 <option value="euler">Euler</option>
 <option value="dpm_2">DPM2</option>
 <option value="dpm_2_ancestral">DPM2 Ancestral</option>
 <option value="dpmpp_2s_ancestral">DPM++ 2S Ancestral</option>
 <option value="dpmpp_2m">DPM++ 2M</option>
 <option value="dpmpp_sde">DPM++ SDE</option>
-<option value="ddim">DDIM</option>
-</select>
+<option value="ddim">DDIM</option></select>
+</div></div>
+</div>
+</details>
+
+<details class="nig_card nig_fold">
+<summary><i class="fa-solid fa-robot"></i> Instructions for Enhance</summary>
+<div class="nig_fold_body">
+<div id="nig_studio_general_enhance_field"><textarea id="nig_studio_enhance_system_prompt" class="nig_input" rows="8" placeholder=""></textarea><small class="nig_hint">Placeholders: <code>{{CHARACTERS}}</code> and <code>{{#if CHARACTERS}}...{{/if}}</code>. The block is removed when no characters are chosen.</small><button type="button" id="nig_studio_reset_enhance_prompt" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button></div><div id="nig_studio_nai_enhance_field" style="display:none;"><textarea id="nig_studio_enhance_system_prompt_nai" class="nig_input" rows="8" placeholder=""></textarea><small class="nig_hint">Used with NAI Diffusion models. The answer must be JSON with prompt, negative_prompt and notes.</small><button type="button" id="nig_studio_reset_nai_enhance_prompt" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button></div>
+</div>
+</details>
 </div>
 </div>
 </div>
 
-<div class="nig_section">
-<div id="nig_studio_generate_btn" class="menu_button menu_button_icon nig_full_btn">
-<i class="fa-solid fa-paintbrush"></i>
-<span>Generate</span>
-</div>
-</div>
-
-<div id="nig_studio_output_section" class="nig_section" style="display:none;">
-<div class="nig_section_title"><i class="fa-solid fa-image"></i> Output</div>
-<div class="nig_studio_output">
-<img id="nig_studio_output_image" />
-</div>
-</div>
-
-</div>
-
-<div class="nig_tab_content" data-tab="generation">
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-image"></i> Image Settings</div>
+<div class="nig_tab_content" data-tab="characters" role="tabpanel" aria-label="Characters">
+<div class="nig_columns">
+<section class="nig_card">
+<h4 class="nig_title">Characters</h4>
+<small class="nig_hint">Starts with the character card. Save your own version if the card describes looks poorly.</small>
 <div class="nig_field">
-<label for="nig_aspect_ratio">Aspect Ratio</label>
-<select id="nig_aspect_ratio" class="text_pole">
-<option value="1:1">1:1 Square</option>
+<label for="nig_char_select">Who?</label>
+<div class="nig_group"><select id="nig_char_select" class="nig_input"></select><button type="button" id="nig_refresh_chars_btn" class="nig_btn nig_icon_btn" title="Refresh" aria-label="Refresh"><i class="fa-solid fa-rotate"></i></button></div>
+</div>
+<div class="nig_field">
+<label for="nig_char_description">What <span id="nig_char_name_label">this character</span> looks like</label>
+<textarea id="nig_char_description" class="nig_input" rows="6" placeholder="Select a character..."></textarea>
+</div>
+<div class="nig_row"><button type="button" id="nig_save_char_desc_btn" class="nig_btn nig_soft"><i class="fa-solid fa-floppy-disk"></i><span>Save</span></button><button type="button" id="nig_reset_char_desc_btn" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Use the original</span></button></div>
+<div id="nig_char_saved_list" class="nig_list"></div>
+</section>
+<section class="nig_card">
+<h4 class="nig_title">Your personas</h4>
+<small class="nig_hint">Starts with your persona. Save your own version to override it.</small>
+<div class="nig_field">
+<label for="nig_persona_select">Who?</label>
+<div class="nig_group"><select id="nig_persona_select" class="nig_input"></select><button type="button" id="nig_refresh_personas_btn" class="nig_btn nig_icon_btn" title="Refresh" aria-label="Refresh"><i class="fa-solid fa-rotate"></i></button></div>
+</div>
+<div class="nig_field">
+<label for="nig_persona_description">What <span id="nig_persona_name_label">this persona</span> looks like</label>
+<textarea id="nig_persona_description" class="nig_input" rows="6" placeholder="Select a persona..."></textarea>
+</div>
+<div class="nig_row"><button type="button" id="nig_save_persona_desc_btn" class="nig_btn nig_soft"><i class="fa-solid fa-floppy-disk"></i><span>Save</span></button><button type="button" id="nig_reset_persona_desc_btn" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Use the original</span></button></div>
+<div id="nig_persona_saved_list" class="nig_list"></div>
+</section>
+<section class="nig_card">
+<h4 class="nig_title">Extra faces for the 🐾 button</h4>
+<small class="nig_hint">These people can be added when you paint a chat message, even if they are not in that chat.</small>
+<div class="nig_field"><div class="nig_group"><select id="nig_active_char_select" class="nig_input" aria-label="Add a character"></select><button type="button" id="nig_add_active_char_btn" class="nig_btn nig_icon_btn" title="Add character" aria-label="Add character"><i class="fa-solid fa-plus"></i></button></div></div>
+<div id="nig_active_chars_list" class="nig_list"></div>
+</section>
+</div>
+</div>
+
+<div class="nig_tab_content" data-tab="gallery" role="tabpanel" aria-label="Gallery">
+<div class="nig_row nig_gallery_head"><h4 class="nig_title">Your last 50 pictures</h4><span class="nig_spacer"></span><button type="button" id="nig_clear_gallery" class="nig_btn nig_danger"><i class="fa-solid fa-trash"></i><span>Clear all</span></button></div>
+<div id="nig_gallery_container" class="nig_gallery"></div>
+<div id="nig_gallery_empty" class="nig_empty"><i class="fa-solid fa-paw"></i><span>Nothing here yet</span><small>Pictures you paint will be pinned up here.</small></div>
+<small class="nig_hint">Saved in <code>user/images/pawtrait-gallery</code>. The clean-up tool (Data Maid) lists these as unused, so skip that folder there.</small>
+</div>
+
+<div class="nig_tab_content" data-tab="settings" role="tabpanel" aria-label="Settings">
+<div class="nig_columns"><details class="nig_card nig_fold" open>
+<summary><i class="fa-solid fa-plug"></i> Image provider</summary>
+<div class="nig_fold_body">
+<div class="nig_field">
+<label for="nig_provider">Provider</label>
+<select id="nig_provider" class="nig_input"><option value="nano-gpt">NanoGPT</option>
+<option value="openrouter">OpenRouter</option>
+<option value="linkapi">LinkAPI.ai</option>
+<option value="novelai">NovelAI</option>
+<option value="pollinations">Pollinations.ai</option>
+<option value="custom">Custom</option></select>
+</div><div class="nig_field" id="nig_endpoint_field" style="display:none;">
+<label for="nig_api_endpoint">Endpoint URL</label>
+<input type="text" id="nig_api_endpoint" class="nig_input" placeholder="https://your-api.com/v1/images/generations" />
+</div><div class="nig_field">
+<label for="nig_api_key">API key</label>
+<div class="nig_group"><input type="password" id="nig_api_key" class="nig_input" placeholder="Enter your API key" autocomplete="off" /><button type="button" id="nig_toggle_key" class="nig_btn nig_icon_btn" title="Show or hide the key" aria-label="Show or hide the key"><i class="fa-solid fa-eye"></i></button></div>
+<small class="nig_hint" id="nig_novelai_key_hint" style="display:none;">Use a Persistent API Token, from NovelAI: User Settings &gt; Account.</small>
+</div>
+<div class="nig_field">
+<label for="nig_model">Model</label>
+<div class="nig_group"><select id="nig_model" class="nig_input"><option value="">-- Get the model list --</option></select><button type="button" id="nig_fetch_models_btn" class="nig_btn nig_icon_btn" title="Get the newest model list" aria-label="Get the newest model list"><i class="fa-solid fa-rotate"></i></button></div>
+<div id="nig_model_info" class="nig_hint"></div>
+</div>
+<div class="nig_row"><button type="button" id="nig_test_connection_btn" class="nig_btn"><i class="fa-solid fa-plug-circle-check"></i><span>Test connection</span></button><div id="nig_connection_status" class="nig_status"><span class="nig_status_dot"></span><span class="nig_status_text">Not tested</span></div></div>
+</div>
+</details>
+<details class="nig_card nig_fold" open>
+<summary><i class="fa-solid fa-pen-nib"></i> Text AI</summary>
+<div class="nig_fold_body">
+<small class="nig_hint">Writes and improves prompts: Summarize, Enhance and &ldquo;Write it for me&rdquo;.</small><label class="nig_check"><input type="checkbox" id="nig_auto_summarize" /><span>Always turn chat text into an image prompt first<small>For quick paint and /pawtrait</small></span></label><div class="nig_field">
+<label for="nig_text_profile">Who writes?</label>
+<select id="nig_text_profile" class="nig_input"></select>
+<small class="nig_hint">One of your connection profiles, or the image provider above.</small>
+</div><div class="nig_field" id="nig_summarizer_model_field">
+<label for="nig_summarizer_model">Text model</label>
+<div class="nig_group"><select id="nig_summarizer_model" class="nig_input"><option value="deepseek-chat">DeepSeek Chat</option>
+<option value="gpt-4o-mini">GPT-4o Mini</option>
+<option value="gpt-4.1-nano">GPT-4.1 Nano</option>
+<option value="claude-3-haiku">Claude 3 Haiku</option>
+<option value="gemini-2.0-flash">Gemini 2.0 Flash</option></select><button type="button" id="nig_fetch_summarizer_models_btn" class="nig_btn nig_icon_btn" title="Refresh text models" aria-label="Refresh text models"><i class="fa-solid fa-rotate"></i></button><button type="button" id="nig_toggle_summarizer_models_btn" class="nig_btn nig_icon_btn" title="Show all models" aria-label="Show all models"><i class="fa-solid fa-list"></i></button></div>
+</div><div class="nig_field">
+<label for="nig_summarizer_system_prompt_template">Instructions for Summarize</label>
+<textarea id="nig_summarizer_system_prompt_template" class="nig_input" rows="8" placeholder=""></textarea>
+<small class="nig_hint">Keep <code>{{APPEARANCE_LINES}}</code> and <code>{{OUTPUT_FORMAT_LINES}}</code>, which add the characters and the answer format.</small>
+</div><button type="button" id="nig_reset_summarizer_system_prompt_template" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button>
+</div>
+</details>
+<details class="nig_card nig_fold">
+<summary><i class="fa-solid fa-comment"></i> Painting from chat</summary>
+<div class="nig_fold_body">
+<small class="nig_hint">For pictures made from chat messages. The Create tab has its own shape and style.</small><div class="nig_two"><div class="nig_field">
+<label for="nig_aspect_ratio">Aspect ratio</label>
+<select id="nig_aspect_ratio" class="nig_input"><option value="1:1">1:1 Square</option>
 <option value="16:9">16:9 Landscape</option>
 <option value="9:16">9:16 Portrait</option>
 <option value="4:3">4:3 Standard</option>
@@ -373,123 +258,45 @@
 <option value="2:3">2:3 Portrait Photo</option>
 <option value="4:5">4:5 Portrait</option>
 <option value="5:4">5:4 Landscape</option>
-<option value="21:9">21:9 Cinematic</option>
-</select>
-</div>
-<div class="nig_field" id="nig_image_size_field" style="display:none;">
-<label for="nig_image_size">Image Size / Resolution</label>
-<select id="nig_image_size" class="text_pole">
-<option value="1K">1K</option>
+<option value="21:9">21:9 Cinematic</option></select>
+</div><div class="nig_field" id="nig_image_size_field" style="display:none;">
+<label for="nig_image_size">Image size</label>
+<select id="nig_image_size" class="nig_input"><option value="1K">1K</option>
 <option value="2K">2K</option>
 <option value="4K">4K</option>
-<option value="8K">8K</option>
-</select>
-<small class="nig_hint">Visible only when the selected model exposes size/resolution options.</small>
+<option value="8K">8K</option></select>
+</div></div><div class="nig_field">
+<label for="nig_system_instruction">Style, added to every prompt</label>
+<textarea id="nig_system_instruction" class="nig_input" rows="2" placeholder="e.g. Detailed illustration, anime style"></textarea>
+</div><button type="button" id="nig_reset_instruction" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset style</span></button><h5 class="nig_subtitle">Quick paint and /pawtrait</h5><label class="nig_check"><input type="checkbox" id="nig_use_avatars" /><span>Show the model the avatars<small>Needs a model that accepts reference images</small></span></label><label class="nig_check"><input type="checkbox" id="nig_use_previous_image" /><span>Show the model the previous picture<small>Keeps the style consistent</small></span></label><label class="nig_check"><input type="checkbox" id="nig_include_descriptions" /><span>Add character descriptions to the prompt</span></label><label class="nig_check"><input type="checkbox" id="nig_include_persona" /><span>Include your persona</span></label><div class="nig_two"><div class="nig_field"><label for="nig_message_depth">Messages to read <output id="nig_message_depth_value">1</output></label><input type="range" id="nig_message_depth" min="1" max="10" value="1" /></div><div class="nig_field">
+<label for="nig_max_prompt_length">Longest prompt, in characters</label>
+<input type="number" id="nig_max_prompt_length" class="nig_input" min="100" max="5000" value="1000" />
+</div></div><div class="nig_row"><button type="button" id="nig_generate_btn" class="nig_btn nig_soft"><i class="fa-solid fa-image"></i><span>Paint the last message</span></button><button type="button" id="nig_test_prompt_btn" class="nig_btn"><i class="fa-solid fa-eye"></i><span>Preview its prompt</span></button></div><div id="nig_preview_container" class="nig_preview" style="display:none;"><img id="nig_preview_image" alt="" /></div><div id="nig_prompt_preview_block" class="nig_field" style="display:none;"><label for="nig_prompt_preview">Prompt preview</label><textarea id="nig_prompt_preview" class="nig_input" rows="5" readonly></textarea></div>
 </div>
+</details>
+<details class="nig_card nig_fold">
+<summary><i class="fa-solid fa-palette"></i> Look</summary>
+<div class="nig_fold_body">
 <div class="nig_field">
-<label for="nig_max_prompt_length">Max Prompt Length</label>
-<input type="number" id="nig_max_prompt_length" class="text_pole" min="100" max="5000" value="1000" />
+<label for="nig_look">Colors</label>
+<select id="nig_look" class="nig_input"><option value="auto">Sketchbook, day or night by itself</option><option value="day">Sketchbook, day</option><option value="night">Sketchbook, night</option><option value="match">Match my app</option></select>
+<small class="nig_hint">By itself: night when your app uses light text.</small>
 </div>
 </div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-wand-magic-sparkles"></i> Reference Images</div>
-<label class="nig_checkbox">
-<input type="checkbox" id="nig_use_avatars" /><span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Use Avatar References<small>Requires compatible model</small></span>
-</label>
-<label class="nig_checkbox">
-<input type="checkbox" id="nig_use_previous_image" /><span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Use Previous Image as Reference<small>For style consistency</small></span>
-</label>
-<label class="nig_checkbox">
-<input type="checkbox" id="nig_include_descriptions" /><span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Include Character Descriptions<small>Add appearance info to prompt</small></span>
-</label>
-<label class="nig_checkbox">
-<input type="checkbox" id="nig_include_persona" /><span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Include Persona (User)<small>Exclude this to generate without your persona</small></span>
-</label>
-</div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-message"></i> Prompt Settings</div>
-<div class="nig_field">
-<label for="nig_message_depth">Message Context Depth</label>
-<div class="nig_range_container">
-<input type="range" id="nig_message_depth" min="1" max="10" value="1" />
-<span id="nig_message_depth_value" class="nig_range_value">1</span>
-</div>
-</div>
-<div class="nig_field">
-<label for="nig_system_instruction">Style Prefix</label>
-<textarea id="nig_system_instruction" class="text_pole textarea_compact" rows="2" placeholder="e.g. Detailed illustration, anime style"></textarea>
-<div id="nig_reset_instruction" class="menu_button menu_button_icon nig_small_btn"><i class="fa-solid fa-rotate-left"></i> Reset</div>
-</div>
-<div class="nig_field">
-<label for="nig_summarizer_system_prompt_template">Summarizer System Prompt</label>
-<textarea id="nig_summarizer_system_prompt_template" class="text_pole" rows="10" placeholder="System prompt used when Pawtrait asks a chat model to summarize text into an image prompt."></textarea>
-<div id="nig_reset_summarizer_system_prompt_template" class="menu_button menu_button_icon nig_small_btn" style="margin-top:8px;"><i class="fa-solid fa-rotate-left"></i> Reset Prompt</div>
-<small class="nig_hint">Placeholders: <code>{{APPEARANCE_LINES}}</code> and <code>{{OUTPUT_FORMAT_LINES}}</code>. Keep them if you want Pawtrait to inject character anchors and the output format.</small>
-</div>
-</div>
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-play"></i> Quick Generate</div>
-<div id="nig_preview_container" class="nig_preview" style="display:none;"><img id="nig_preview_image" /></div>
-<div class="nig_button_row">
-<div id="nig_generate_btn" class="menu_button menu_button_icon"><i class="fa-solid fa-image"></i><span>Generate</span></div>
-<div id="nig_test_prompt_btn" class="menu_button menu_button_icon"><i class="fa-solid fa-eye"></i><span>Preview Prompt</span></div>
-</div>
-<div id="nig_prompt_preview_block" class="nig_field" style="display:none;">
-<label>Prompt Preview</label>
-<textarea id="nig_prompt_preview" class="text_pole textarea_compact" rows="4" readonly></textarea>
-</div>
-</div>
-</div>
-
-<div class="nig_tab_content" data-tab="gallery">
-<div class="nig_section">
-<div class="nig_section_header">
-<div class="nig_section_title"><i class="fa-solid fa-images"></i> Generated Images</div>
-<div id="nig_clear_gallery" class="menu_button menu_button_icon nig_small_btn nig_danger"><i class="fa-solid fa-trash"></i> Clear All</div>
-</div>
-<small class="nig_hint">Saved in <code>user/images/pawtrait-gallery</code>. The clean-up tool (Data Maid) lists these as unused, so skip that folder there.</small>
-<div id="nig_gallery_container" class="nig_gallery"></div>
-<div id="nig_gallery_empty" class="nig_gallery_empty">
-<i class="fa-solid fa-image"></i><span>No images generated yet</span><small>Generated images will appear here</small>
-</div>
-</div>
-</div>
-
-<div class="nig_tab_content" data-tab="logs">
-<div class="nig_section">
-<div class="nig_section_title"><i class="fa-solid fa-file-lines"></i> Runtime Logs</div>
-<small class="nig_hint">Shows prompt/context build data, request payloads, responses, and errors for troubleshooting.</small>
-<div class="nig_logs_toolbar">
-<div class="nig_field">
-<label for="nig_log_level_filter">Filter</label>
-<select id="nig_log_level_filter" class="text_pole">
-<option value="all">All</option>
+</details>
+<details class="nig_card nig_fold" id="nig_logs_section">
+<summary><i class="fa-solid fa-file-lines"></i> Logs</summary>
+<div class="nig_fold_body">
+<small class="nig_hint">What was sent and what came back. Useful when something fails.</small><div class="nig_row"><select id="nig_log_level_filter" class="nig_input nig_fit" aria-label="Show"><option value="all">All</option>
 <option value="debug">Debug</option>
 <option value="info">Info</option>
 <option value="warn">Warn</option>
-<option value="error">Error</option>
-</select>
+<option value="error">Error</option></select><label class="nig_check"><input type="checkbox" id="nig_log_autoscroll" /><span>Auto-scroll</span></label><span class="nig_spacer"></span><button type="button" id="nig_copy_logs" class="nig_btn"><i class="fa-solid fa-copy"></i><span>Copy</span></button><button type="button" id="nig_clear_logs" class="nig_btn nig_danger"><i class="fa-solid fa-trash"></i><span>Clear</span></button></div><div id="nig_logs_list" class="nig_logs"></div><div id="nig_logs_empty" class="nig_empty"><i class="fa-solid fa-file-lines"></i><span>No logs yet</span></div>
 </div>
-<label class="nig_checkbox nig_checkbox_compact">
-<input type="checkbox" id="nig_log_autoscroll" /><span class="nig_checkbox_mark"></span>
-<span class="nig_checkbox_label">Auto-scroll</span>
-</label>
-<div class="nig_button_row">
-<div id="nig_copy_logs" class="menu_button menu_button_icon nig_small_btn"><i class="fa-solid fa-copy"></i><span>Copy</span></div>
-<div id="nig_clear_logs" class="menu_button menu_button_icon nig_small_btn nig_danger"><i class="fa-solid fa-trash"></i><span>Clear</span></div>
-</div>
-</div>
-<div id="nig_logs_list" class="nig_logs_list"></div>
-<div id="nig_logs_empty" class="nig_gallery_empty">
-<i class="fa-solid fa-circle-info"></i><span>No logs yet</span><small>Run summarize/generate actions to populate logs</small>
+</details></div>
 </div>
 </div>
 </div>
-
 </div>
 </div>
 </div>

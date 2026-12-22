@@ -49,6 +49,9 @@ Characters:
 Scene: [2-3 descriptive sentences]
 `,
 
+    // Look of Pawtrait itself
+    ui_look: 'auto', // 'auto' | 'day' | 'night' | 'match'
+
     // Character Description Settings
     char_descriptions: {}, // { "character_name": "custom_description" }
     persona_descriptions: {}, // { "persona_key": "custom_description" }
@@ -67,7 +70,7 @@ Scene: [2-3 descriptive sentences]
     gallery: [],
     log_autoscroll: true,
 
-    // Studio Settings (independent from Generation tab)
+    // Studio Settings (independent from painting from chat)
     studio_prompt: '',
     studio_negative_prompt: '',
     studio_aspect_ratio: '1:1',

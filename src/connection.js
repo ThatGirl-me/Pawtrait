@@ -1,4 +1,4 @@
-/** The Connection tab. */
+/** Provider, model and text AI in the Settings tab. */
 
 import { saveSettings, saveSettingsDebounced } from './host.js';
 import { getTextModelLabel } from './chat-request.js';

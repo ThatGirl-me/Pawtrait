@@ -1,6 +1,6 @@
-/** The Studio tab. */
+/** The Create tab, called Studio in the code and in saved settings. */
 
-import { getAvatarPath, getBase64Async, power_user, saveSettingsDebounced } from './host.js';
+import { getAvatarPath, getBase64Async, getContext, power_user, saveSettingsDebounced, user_avatar } from './host.js';
 import {
     getAvailableCharacters,
     getCharacterAvatarByName,
@@ -9,7 +9,8 @@ import {
 } from './characters.js';
 import { askTextModel, getTextModelLabel, getTextModelProblem } from './chat-request.js';
 import { showErrorPopup } from './error-popup.js';
-import { addToGallery } from './gallery.js';
+import { getFaceHtml, getFaceUrl } from './faces.js';
+import { addToGallery, getGalleryImageSrc, viewGalleryImage } from './gallery.js';
 import { normalizeAspectRatioValue } from './image-options.js';
 import { buildImageRequest, sendImageRequest } from './image-request.js';
 import { addRuntimeLog } from './logs.js';
@@ -20,13 +21,13 @@ import { defaultSettings, extensionName, getCurrentApiKey, getSettings } from '.
 import { cleanText, escapeHtml, hasOption } from './util.js';
 
 // ── Studio Character Management ──
-export function populateStudioCharacterDropdown() {
+function populateStudioCharacterDropdown() {
     const select = $('#nig_studio_char_select');
     if (!select.length) return;
 
     const previousValue = select.val();
     select.empty();
-    select.append('<option value="">-- Add a character --</option>');
+    select.append('<option value="">Who else is in the picture?</option>');
 
     const settings = getSettings();
     const selectedNames = new Set(Array.isArray(settings.studio_selected_characters) ? settings.studio_selected_characters : []);
@@ -70,36 +71,67 @@ function removeStudioCharacter(charName) {
     populateStudioCharacterDropdown();
 }
 
+// People stay in the row after being switched off, so they can be switched on again.
+const shownNames = new Set();
+
+/** Draws the row of faces: chosen characters, the character of this chat, and a persona. */
 export function updateStudioCharactersList() {
-    const container = $('#nig_studio_chars_list');
+    const container = $('#nig_studio_cast');
     if (!container.length) return;
 
-    container.empty();
     const settings = getSettings();
-    const chars = Array.isArray(settings.studio_selected_characters) ? settings.studio_selected_characters : [];
+    const chosen = Array.isArray(settings.studio_selected_characters) ? settings.studio_selected_characters : [];
+    const { characterId } = getContext();
+    const names = new Set([...chosen, ...shownNames]);
+    const current = getAvailableCharacters()[characterId]?.name;
+    if (current) names.add(current);
+    chosen.forEach(name => shownNames.add(name));
 
-    if (chars.length === 0) {
-        container.html('<small class="nig_hint" style="display:block;">No characters selected</small>');
-        return;
+    const faces = [...names].map(name => {
+        const character = getCharacterByName(name);
+        const description = getEffectiveCharacterDescriptionForStudio(name);
+        const title = !character ? 'This character no longer exists' : description.substring(0, 200) || 'No visual description yet. Add one in the Characters tab.';
+        return `
+            <button type="button" class="nig_face" data-name="${escapeHtml(name)}" aria-pressed="${chosen.includes(name)}" title="${escapeHtml(title)}">
+                ${getFaceHtml(name, getFaceUrl('avatar', character?.avatar))}
+            </button>`;
+    });
+
+    const personas = power_user.personas || {};
+    const shownPersona = settings.studio_selected_persona || (personas[user_avatar] ? user_avatar : '');
+    if (shownPersona) {
+        const name = personas[shownPersona] || 'You';
+        faces.push(`
+            <button type="button" class="nig_face" data-persona="${escapeHtml(shownPersona)}" aria-pressed="${settings.studio_selected_persona === shownPersona}" title="Your persona">
+                ${getFaceHtml(name, getFaceUrl('persona', shownPersona))}
+            </button>`);
     }
 
-    const sorted = [...chars].sort((a, b) => a.localeCompare(b));
-    for (const name of sorted) {
-        const desc = getEffectiveCharacterDescriptionForStudio(name);
-        const shortDesc = desc ? (desc.length > 70 ? `${desc.substring(0, 70)}...` : desc) : 'No visual description found';
-        const exists = !!getCharacterByName(name);
-        const status = exists ? '' : ' <small class="nig_hint">(missing)</small>';
+    container.html(`${faces.join('')}
+        <button type="button" class="nig_face nig_face_add" title="Add a character">
+            <span class="nig_face_picture"><i class="fa-solid fa-plus"></i></span><span class="nig_face_name">Add</span>
+        </button>`);
+}
 
-        container.append(`
-            <div class="nig_saved_item" data-name="${escapeHtml(name)}">
-                <span class="nig_saved_name">${escapeHtml(name)}${status}</span>
-                <span class="nig_saved_desc">${escapeHtml(shortDesc)}</span>
-                <div class="nig_saved_actions">
-                    <i class="fa-solid fa-trash nig_remove_studio_char" data-name="${escapeHtml(name)}" title="Remove"></i>
-                </div>
-            </div>
-        `);
-    }
+/** Refreshes everything that lists characters or personas in the Create tab. */
+export function refreshStudioPeople() {
+    populateStudioCharacterDropdown();
+    populateStudioPersonaDropdown();
+    updateStudioCharactersList();
+}
+
+let shownPicture = null;
+
+/** Puts a gallery item on the easel. */
+function showPicture(item, src) {
+    shownPicture = item;
+    $('#nig_studio_output_image').attr('src', src);
+    $('#nig_studio_caption').text(item.prompt);
+}
+
+export function showNewestStudioPicture() {
+    const item = (getSettings().gallery || []).find(({ source }) => source === 'studio');
+    if (item) showPicture(item, getGalleryImageSrc(item));
 }
 
 export function renderStudioArtistsList() {
@@ -115,12 +147,12 @@ export function renderStudioArtistsList() {
     label.text(artists.length > 0 ? `Artist / Style Tags (${artists.length})` : 'Artist / Style Tags');
 
     if (artists.length === 0) {
-        container.html('<small class="nig_hint" style="display:block;">No artists added</small>');
+        container.html('');
         return;
     }
 
     for (const artist of artists) {
-        container.append(`<span class="nig_artist_chip"><span>${escapeHtml(artist)}</span><i class="fa-solid fa-xmark nig_remove_artist" data-artist="${escapeHtml(artist)}" title="Remove"></i></span>`);
+        container.append(`<button type="button" class="nig_chip nig_remove_artist" data-artist="${escapeHtml(artist)}" title="Remove">${escapeHtml(artist)} <i class="fa-solid fa-xmark"></i></button>`);
     }
 }
 
@@ -143,7 +175,7 @@ function formatStudioArtistTags() {
     }
 }
 
-export function populateStudioPersonaDropdown() {
+function populateStudioPersonaDropdown() {
     const select = $('#nig_studio_persona_select');
     select.empty();
     select.append('<option value="">-- None --</option>');
@@ -287,7 +319,7 @@ async function enhanceStudioPrompt() {
                 parsed = JSON.parse(cleaned);
             } catch (e) {
                 addRuntimeLog('warn', 'NAI enhance JSON parse failed, using raw text', { error: e.message, preview: rawResponse.substring(0, 200) });
-                toastr.warning('AI returned non-JSON response. Using raw text as prompt.', 'Pawtrait Studio');
+                toastr.warning('AI returned non-JSON response. Using raw text as prompt.', 'Pawtrait');
                 $('#nig_studio_prompt').val(rawResponse).trigger('input');
                 return;
             }
@@ -305,7 +337,7 @@ async function enhanceStudioPrompt() {
                 notes: parsed.notes || '',
                 preview: (parsed.prompt || '').substring(0, 200),
             });
-            toastr.success('Prompt enhanced! Check runtime logs for notes.', 'Pawtrait Studio');
+            toastr.success('Prompt enhanced! Check runtime logs for notes.', 'Pawtrait');
 
         } else {
             // Tags / Natural language path
@@ -354,7 +386,7 @@ async function enhanceStudioPrompt() {
                 outputLength: enhanced.length,
                 preview: enhanced.substring(0, 200),
             });
-            toastr.success('Prompt enhanced!', 'Pawtrait Studio');
+            toastr.success('Prompt enhanced!', 'Pawtrait');
         }
     } catch (error) {
         console.error(`[${extensionName}] Enhance error:`, error);
@@ -410,7 +442,7 @@ async function autoGenerateNegativePrompt() {
             outputLength: negative.length,
             preview: negative.substring(0, 200),
         });
-        toastr.success('Negative prompt generated!', 'Pawtrait Studio');
+        toastr.success('Negative prompt generated!', 'Pawtrait');
     } catch (error) {
         console.error(`[${extensionName}] Auto negative error:`, error);
         addRuntimeLog('error', 'Auto negative prompt failed', { error });
@@ -424,7 +456,7 @@ async function generateStudioImage() {
     const settings = getSettings();
 
     if (!getCurrentApiKey()) {
-        toastr.error('API Key is not set. Please configure it in the Connection tab.', 'Pawtrait');
+        toastr.error('API Key is not set. Please configure it in the Settings tab.', 'Pawtrait');
         return null;
     }
     if (!settings.api_endpoint) {
@@ -440,6 +472,7 @@ async function generateStudioImage() {
 
     const btn = $('#nig_studio_generate_btn');
     btn.addClass('nig_btn_disabled').find('i').removeClass('fa-paintbrush').addClass('fa-spinner fa-spin');
+    $('#nig_studio_canvas').addClass('nig_busy');
 
     try {
         // Assemble prompt
@@ -508,7 +541,7 @@ async function generateStudioImage() {
         const maxLen = settings.studio_max_prompt_length || 1000;
         if (finalPrompt.length > maxLen) {
             finalPrompt = finalPrompt.substring(0, maxLen - 3) + '...';
-            toastr.warning(`Prompt was cut to ${maxLen} characters. Raise Max Prompt Length to send all of it.`, 'Pawtrait Studio');
+            toastr.warning(`Prompt was cut to ${maxLen} characters. Raise Longest prompt to send all of it.`, 'Pawtrait');
         }
 
         // Reference images (character avatars + persona avatar)
@@ -558,9 +591,8 @@ async function generateStudioImage() {
         const result = await sendImageRequest(requestBody);
 
         const dataUrl = `data:${result.mimeType};base64,${result.imageData}`;
-        $('#nig_studio_output_image').attr('src', dataUrl);
-        $('#nig_studio_output_section').show();
         await addToGallery(result.imageData, userPrompt, null, 'studio');
+        showPicture(getSettings().gallery[0], dataUrl);
 
         if (result.seed !== undefined) {
             settings.studio_last_seed = result.seed;
@@ -568,7 +600,7 @@ async function generateStudioImage() {
             saveSettingsDebounced();
         }
 
-        toastr.success('Image generated!', 'Pawtrait Studio');
+        toastr.success('Image generated!', 'Pawtrait');
         return result;
     } catch (error) {
         console.error(`[${extensionName}] Studio error:`, error);
@@ -577,6 +609,7 @@ async function generateStudioImage() {
         return null;
     } finally {
         btn.removeClass('nig_btn_disabled').find('i').removeClass('fa-spinner fa-spin').addClass('fa-paintbrush');
+        $('#nig_studio_canvas').removeClass('nig_busy');
     }
 }
 
@@ -610,15 +643,28 @@ export function bindStudioEvents() {
     $('#nig_studio_generate_btn').on('click', generateStudioImage);
     $('#nig_studio_enhance_btn').on('click', enhanceStudioPrompt);
 
-    $('#nig_studio_add_char_btn').on('click', function() {
-        const charName = $('#nig_studio_char_select').val();
-        if (charName && addStudioCharacter(charName)) {
-            $('#nig_studio_char_select').val('');
+    $('#nig_studio_cast').on('click', '.nig_face', function() {
+        const name = $(this).attr('data-name');
+        const persona = $(this).attr('data-persona');
+        const isOn = $(this).attr('aria-pressed') === 'true';
+        const position = $(this).index();
+        if (name) {
+            (isOn ? removeStudioCharacter : addStudioCharacter)(name);
+        } else if (persona) {
+            $('#nig_studio_persona_select').val(isOn ? '' : persona).trigger('change');
+        } else {
+            $('#nig_studio_char_picker').toggle();
         }
+        // The faces were redrawn, so keep the keyboard where it was.
+        $('#nig_studio_cast .nig_face').eq(position).trigger('focus');
     });
 
-    $(document).on('click', '.nig_remove_studio_char', function() {
-        removeStudioCharacter($(this).data('name'));
+    $('#nig_studio_char_select').on('change', function() {
+        if (addStudioCharacter($(this).val())) $('#nig_studio_char_picker').hide();
+    });
+
+    $('#nig_studio_canvas').on('click', () => {
+        if (shownPicture) viewGalleryImage(shownPicture, $('#nig_studio_output_image').attr('src'));
     });
 
     $('#nig_studio_clear_prompt_btn').on('click', function() {
@@ -643,6 +689,7 @@ export function bindStudioEvents() {
 
     $('#nig_studio_persona_select').on('change', function() {
         getSettings().studio_selected_persona = $(this).val();
+        updateStudioCharactersList();
         saveSettingsDebounced();
     });
 
@@ -652,7 +699,7 @@ export function bindStudioEvents() {
     });
 
     $('#nig_studio_refresh_persona_btn').on('click', function() {
-        populateStudioPersonaDropdown();
+        refreshStudioPeople();
         toastr.info('Personas refreshed.', 'Pawtrait');
     });
 
@@ -728,14 +775,6 @@ export function bindStudioEvents() {
         saveSettingsDebounced();
     });
 
-    // AI Enhance Prompt collapsible
-    $('#nig_studio_enhance_prompt_toggle').on('click', function() {
-        const body = $('#nig_studio_enhance_prompt_body');
-        const icon = $(this).find('.nig_collapse_icon');
-        body.toggle();
-        icon.toggleClass('expanded');
-    });
-
     $('#nig_studio_enhance_system_prompt').on('input', function() {
         getSettings().studio_enhance_system_prompt = $(this).val();
         saveSettingsDebounced();
@@ -766,13 +805,6 @@ export function bindStudioEvents() {
     });
 
     // Advanced settings
-    $('#nig_studio_advanced_toggle').on('click', function() {
-        const body = $('#nig_studio_advanced_body');
-        const icon = $(this).find('.nig_collapse_icon');
-        body.toggle();
-        icon.toggleClass('expanded');
-    });
-
     $('#nig_studio_steps').on('input', function() {
         const val = Number($(this).val());
         $('#nig_studio_steps_value').text(val);

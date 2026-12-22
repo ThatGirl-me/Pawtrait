@@ -94,7 +94,7 @@ function getFreePort() {
 async function startServer() {
     const installed = path.join(USER_DIR, 'extensions/Pawtrait');
     fs.mkdirSync(installed, { recursive: true });
-    for (const name of ['index.js', 'manifest.json', 'settings.html', 'style.css', 'src']) {
+    for (const name of ['index.js', 'manifest.json', 'settings.html', 'style.css', 'fonts', 'src']) {
         fs.cpSync(path.join(EXTENSION_DIR, name), path.join(installed, name), { recursive: true });
     }
 
@@ -230,7 +230,7 @@ after(async () => {
 
 test('the panel opens and every tab shows its content', async () => {
     const tabs = await page.$$eval('.nig_tab', elements => elements.map(element => element.dataset.tab));
-    assert.ok(tabs.length >= 5, `Only found tabs: ${tabs}`);
+    assert.deepEqual(tabs, ['create', 'characters', 'gallery', 'settings']);
     for (const tab of tabs) {
         await page.dispatchEvent(`.nig_tab[data-tab="${tab}"]`, 'click');
         const active = await page.$$eval('.nig_tab_content.active', elements => elements.map(element => element.dataset.tab));
@@ -364,6 +364,70 @@ for (const [name, viewport] of [['desktop', { width: 1280, height: 850 }], ['pho
         await until(() => readSettings().gallery[0].timestamp === newest, 'the gallery to be saved');
     });
 }
+
+test('the large window works with real clicks, and closes', async () => {
+    await openPage({ width: 1440, height: 900 });
+    await page.dispatchEvent('#nig_menu_item', 'click');
+    const isWide = await page.evaluate(() => (
+        document.querySelector('#nig_studio_prompt').getBoundingClientRect().left
+        > document.querySelector('#nig_studio_canvas').getBoundingClientRect().right
+    ));
+    assert.ok(isWide, 'The picture and the controls are not side by side');
+
+    const getStudio = () => page.evaluate(() => {
+        const { studio_selected_characters: people, studio_aspect_ratio: ratio, studio_selected_persona: persona } = window.SillyTavern.getContext().extensionSettings.pawtrait;
+        return { people, ratio, persona };
+    });
+
+    // Faces: add someone, switch them off and on again.
+    await page.click('.nig_face_add');
+    const name = await page.locator('#nig_studio_char_select option').nth(1).getAttribute('value');
+    await page.selectOption('#nig_studio_char_select', name);
+    const face = page.locator(`#nig_studio_cast .nig_face[data-name="${name}"]`);
+    assert.deepEqual((await getStudio()).people, [name]);
+    await face.click();
+    assert.deepEqual((await getStudio()).people, []);
+    assert.equal(await face.getAttribute('aria-pressed'), 'false');
+    await face.click();
+    assert.deepEqual((await getStudio()).people, [name]);
+    assert.ok(await face.locator('img').evaluate(image => image.decode().then(() => true)), 'The face has no picture');
+
+    // Shapes
+    for (const shape of ['Wide', 'Tall', 'Square']) {
+        const button = page.locator('#nig_studio_shapes .nig_shape', { hasText: shape });
+        await button.click();
+        assert.equal(await button.getAttribute('aria-pressed'), 'true');
+        assert.equal((await getStudio()).ratio, await button.getAttribute('data-ratio'));
+    }
+
+    // Colors
+    await page.click('.nig_tab[data-tab="settings"]');
+    const look = page.locator('#nig_look');
+    if (!await look.isVisible()) await page.locator('details', { has: look }).locator('summary').click();
+    const getPaper = () => page.evaluate(() => getComputedStyle(document.querySelector('#nig_panel')).backgroundColor);
+    await look.selectOption('day');
+    const day = await getPaper();
+    await look.selectOption('night');
+    assert.notEqual(await getPaper(), day);
+    await look.selectOption('auto');
+
+    // A gallery picture opens above the window, and gives its prompt back.
+    await page.click('.nig_tab[data-tab="gallery"]');
+    const { prompt } = (await page.evaluate(() => window.SillyTavern.getContext().extensionSettings.pawtrait.gallery))[0];
+    await page.locator('.nig_gallery_view').first().click();
+    await page.click('.nig_popup_reuse');
+    assert.equal(await page.inputValue('#nig_studio_prompt'), prompt);
+    assert.ok(await page.locator('#nig_studio_generate_btn').isVisible());
+
+    // Escape closes the picture first, then the window. The panel goes back with its text.
+    await page.click('#nig_studio_canvas');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.nig_popup_overlay').count(), 0);
+    assert.equal(await page.locator('.nig_window').count(), 1);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.nig_window').count(), 0);
+    assert.equal(await page.locator('#nig_panel_home #nig_studio_prompt').inputValue(), prompt);
+});
 
 test('slash commands return an image', async () => {
     for (const command of ['pawtrait', 'pawstudio']) {
