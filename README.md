@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v1.7.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v2.0.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,11 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v1.7.0
+### 🆕 What’s New — v2.0.0
+
+Everything from v1.4.0 to v1.7.0 below, released together: direct NovelAI, newer OpenRouter and NanoGPT image APIs, a gallery stored as files, and many fixes. Pawtrait is now tested automatically with SillyBunny's staging branch and SillyTavern's release version.
+
+### Earlier — v1.7.0
 
 - **Gallery images are now files** in `user/images/pawtrait-gallery` instead of being stored inside your settings, which keeps settings small and saving fast.
 - Your existing gallery moves over by itself the first time you load this version. An image only leaves your settings once its file is confirmed complete, and an interrupted move carries on next time.
