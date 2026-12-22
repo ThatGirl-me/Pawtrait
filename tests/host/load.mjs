@@ -449,10 +449,22 @@ test('the large window works with real clicks, and closes', async () => {
 
     // A gallery picture opens above the window, and gives its prompt back.
     await page.click('.nig_tab[data-tab="gallery"]');
-    const { prompt } = (await page.evaluate(() => window.SillyTavern.getContext().extensionSettings.pawtrait.gallery))[0];
-    await page.locator('.nig_gallery_view').first().click();
-    await page.click('.nig_popup_reuse');
-    assert.equal(await page.inputValue('#nig_studio_prompt'), prompt);
+    const reuse = async index => {
+        await page.click('.nig_tab[data-tab="gallery"]');
+        await page.locator('.nig_gallery_view').nth(index).click();
+        await page.click('.nig_popup_reuse');
+        return page.inputValue('#nig_studio_prompt');
+    };
+    // The newest picture comes from a message. Create adds the style again by itself.
+    assert.equal(await reuse(0), 'She waves from the garden.');
+
+    const prompt = `${'A cat on a windowsill, looking at the rain. '.repeat(40)}The end.`;
+    await page.fill('#nig_studio_prompt', prompt);
+    await page.click('#nig_studio_generate_btn');
+    await page.waitForFunction(text => window.SillyTavern.getContext().extensionSettings.pawtrait.gallery[0].prompt === text, prompt);
+    await page.waitForFunction(() => !$('#nig_studio_generate_btn').hasClass('nig_btn_disabled'));
+    await page.fill('#nig_studio_prompt', '');
+    assert.equal(await reuse(0), prompt);
     assert.ok(await page.locator('#nig_studio_generate_btn').isVisible());
 
     // Escape closes the picture first, then the window. The panel goes back with its text.
@@ -472,6 +484,8 @@ test('slash commands return an image', async () => {
         ), command);
         await assertNoErrorPopup();
         assert.match(result, /^data:image\/png/);
+        const saved = await page.evaluate(() => window.SillyTavern.getContext().extensionSettings.pawtrait.gallery[0].prompt);
+        assert.match(saved, command === 'pawtrait' ? /^Detailed illustration\.[\s\S]*a dog$/ : /^a dog$/);
     }
 });
 
