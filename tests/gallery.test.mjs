@@ -74,3 +74,10 @@ test('new images are files, the newest is the previous image, and 50 are listed'
     assert.equal(await getPreviousImage(), null);
     assert.match(globalThis.warnings.at(-1), /previous image file is missing/);
 });
+
+test('a long prompt is saved whole', async () => {
+    const prompt = 'A cat on a windowsill. '.repeat(150);
+    await addToGallery(image('long'), prompt, { source: 'studio', describes: ['Miso'] });
+    const { prompt: saved, describes, source } = settings.gallery[0];
+    assert.deepEqual({ saved, describes, source }, { saved: prompt, describes: ['Miso'], source: 'studio' });
+});

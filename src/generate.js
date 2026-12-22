@@ -45,7 +45,7 @@ async function generateImage() {
         if (result) {
             $('#nig_preview_image').attr('src', `data:${result.mimeType};base64,${result.imageData}`);
             $('#nig_preview_container').show();
-            await addToGallery(result.imageData, lastMsg.text, null);
+            await addToGallery(result.imageData, result.prompt);
         }
     } catch (error) {
         console.error(`[${extensionName}] Error:`, error);
@@ -72,7 +72,7 @@ export async function slashCommandHandler(args, prompt) {
         if (result) {
             $('#nig_preview_image').attr('src', `data:${result.mimeType};base64,${result.imageData}`);
             $('#nig_preview_container').show();
-            await addToGallery(result.imageData, trimmedPrompt, null);
+            await addToGallery(result.imageData, result.prompt);
             return `data:${result.mimeType};base64,${result.imageData}`;
         }
     } catch (error) {
@@ -197,7 +197,7 @@ export async function generateImageWithOptions(prompt, references = []) {
     }));
 }
 
-/** Builds the prompt and reference images from the settings for painting from chat, then generates. */
+/** Builds the prompt and reference images from the settings for painting from chat, then generates. The result includes the prompt. */
 async function generateImageFromPrompt(text, sender = null, messageId = null) {
     requireApiAccess();
     const settings = getSettings();
@@ -218,5 +218,5 @@ async function generateImageFromPrompt(text, sender = null, messageId = null) {
         if (previous) references.push(previous);
     }
 
-    return generateImageWithOptions(prompt, references);
+    return { ...await generateImageWithOptions(prompt, references), prompt };
 }

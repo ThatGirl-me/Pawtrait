@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v2.3.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v2.3.1-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,12 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v2.3.0
+### 🆕 What’s New — v2.3.1
+
+- **The gallery now saves the whole prompt.** Before, it kept only the first 200 characters, so **Use this prompt again** brought back only a part. Pictures you already have keep their short version, because the rest was never saved.
+- Paint the last message and /pawtrait now save the prompt that was sent, not the chat text it was made from.
+
+### Earlier — v2.3.0
 
 - **New instructions for Summarize, Enhance and Write it for me**, based on what OpenAI, Google, Black Forest Labs, Qwen and NovelAI recommend today. They pick one clear moment, show only who is there, and use only what a camera would see from a character card.
 - **Prompts now fit your image model.** Most models get sentences, SDXL and anime models get tags, and each NovelAI version gets its own layout, quality tags and negative prompt. If the guess is wrong, change it in Settings → Text AI → Prompt style.

@@ -1,7 +1,8 @@
 /**
  * The image gallery.
  *
- * Settings hold { url, prompt, timestamp, messageId, source } per image, newest first. The image itself is a file in
+ * Settings hold { url, prompt, describes, timestamp, messageId, source } per image, newest first. describes lists the
+ * characters that Enhance put into the prompt, or is null without Enhance. Versions before 2.3.1 have no describes and cut prompts to 200 characters. The image itself is a file in
  * user/images/pawtrait-gallery. An item with imageData (base64) instead of url has no file yet: it is new, comes from
  * a version before 1.7.0, or could not be saved.
  *
@@ -70,12 +71,18 @@ async function moveToFile(item) {
     return true;
 }
 
-/** Adds an image. Never throws: an image that cannot be saved as a file stays in settings. */
-export async function addToGallery(imageData, prompt, messageId = null, source = 'message') {
+/**
+ * Adds an image. Never throws: an image that cannot be saved as a file stays in settings.
+ * @param {string} imageData base64
+ * @param {string} prompt The whole prompt, so that it can be used again
+ * @param {{messageId?: number | null, source?: 'message' | 'studio', describes?: string[] | null}} [options]
+ */
+export async function addToGallery(imageData, prompt, { messageId = null, source = 'message', describes = null } = {}) {
     const settings = getSettings();
     const item = {
         imageData,
-        prompt: prompt.substring(0, 200),
+        prompt,
+        describes,
         timestamp: Date.now(),
         messageId,
         source,
@@ -146,7 +153,7 @@ export function renderGallery() {
             ? '<span class="nig_gallery_badge" title="Made in the Create tab"><i class="fa-solid fa-paintbrush"></i></span>'
             : '';
         const galleryItem = $(`
-            <div class="nig_gallery_item" title="${escapeHtml(item.prompt)}">
+            <div class="nig_gallery_item" title="${escapeHtml(item.prompt.slice(0, 200))}">
                 <button type="button" class="nig_gallery_view" aria-label="View picture"><img src="${escapeHtml(getGalleryImageSrc(item))}" alt="Image file is missing" loading="lazy" /></button>
                 ${sourceBadge}
                 <button type="button" class="nig_gallery_delete" title="Delete" aria-label="Delete"><i class="fa-solid fa-trash"></i></button>
@@ -181,6 +188,23 @@ export function clearGallery() {
     toastr.info('Gallery cleared.', 'Pawtrait');
 }
 
+function isCutPrompt(item) {
+    return item.describes === undefined && item.prompt.length === 200;
+}
+
+/** Puts a picture's prompt back into the Create tab. */
+function reusePrompt(item) {
+    const settings = getSettings();
+    // Create adds its style by itself, so do not send it twice.
+    const style = String(settings.studio_style_prefix || '').trim();
+    const text = style && item.prompt.startsWith(style) ? item.prompt.slice(style.length).trim() : '';
+    const prompt = text || item.prompt;
+
+    settings.studio_enhanced = item.describes ? { text: prompt, people: item.describes } : null;
+    $('#nig_studio_prompt').val(prompt).trigger('input');
+    showCreateTab();
+}
+
 export function viewGalleryImage(item, src = getGalleryImageSrc(item)) {
     // Remove any existing popup first
     $('.nig_popup_overlay').remove();
@@ -194,6 +218,7 @@ export function viewGalleryImage(item, src = getGalleryImageSrc(item)) {
                 </div>
                 <img src="${escapeHtml(src)}" alt="Image file is missing" />
                 <div class="nig_popup_prompt">${escapeHtml(item.prompt)}</div>
+                ${isCutPrompt(item) ? '<small class="nig_hint nig_popup_note">An older version of Pawtrait saved only the start of this prompt.</small>' : ''}
                 <div class="nig_sheet_foot">
                     <button type="button" class="nig_btn nig_soft nig_popup_reuse"><i class="fa-solid fa-paintbrush"></i><span>Use this prompt again</span></button>
                 </div>
@@ -211,8 +236,7 @@ export function viewGalleryImage(item, src = getGalleryImageSrc(item)) {
 
     popup.find('.nig_popup_reuse').on('click', () => {
         popup.remove();
-        $('#nig_studio_prompt').val(item.prompt).trigger('input');
-        showCreateTab();
+        reusePrompt(item);
     });
 
     // Close on overlay click (but not on popup content)

@@ -483,7 +483,10 @@ async function generateStudioImage() {
         const result = await sendImageRequest(requestBody);
 
         const dataUrl = `data:${result.mimeType};base64,${result.imageData}`;
-        await addToGallery(result.imageData, userPrompt, null, 'studio');
+        await addToGallery(result.imageData, userPrompt, {
+            source: 'studio',
+            describes: isEnhanced ? settings.studio_enhanced.people : null,
+        });
         showPicture(getSettings().gallery[0], dataUrl);
 
         if (result.seed !== undefined) {

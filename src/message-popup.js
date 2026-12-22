@@ -315,7 +315,7 @@ async function showEditGeneratePopup(messageId) {
                 message.extra.media.push({
                     url: filePath,
                     type: MEDIA_TYPE.IMAGE,
-                    title: finalPrompt.substring(0, 100),
+                    title: finalPrompt,
                     source: MEDIA_SOURCE.GENERATED,
                     skipPrompt: true,
                 });
@@ -324,7 +324,7 @@ async function showEditGeneratePopup(messageId) {
 
                 appendMediaToMessage(message, messageElement, SCROLL_BEHAVIOR.KEEP);
                 await saveChatConditional();
-                await addToGallery(result.imageData, finalPrompt, messageId);
+                await addToGallery(result.imageData, finalPrompt, { messageId });
 
                 popup.remove();
                 toastr.success('Image generated!', 'Pawtrait');
