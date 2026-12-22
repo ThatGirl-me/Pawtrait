@@ -20,8 +20,50 @@ const NOVELAI_MODELS = [
     { id: 'nai-diffusion-furry-3', name: 'NAI Diffusion Furry V3' },
 ];
 
-// Used only when the caller has no negative prompt field (message button, quick generate, /pawtrait).
-export const NOVELAI_DEFAULT_NEGATIVE = 'lowres, bad hands, bad anatomy, artistic error, worst quality, bad quality, very displeasing, jpeg artifacts';
+// What NovelAI's own site adds to prompts (quality tags) and to Undesired Content (its Light preset), per model.
+// First match wins.
+const PROMPT_FACTS = [
+    [/^nai-diffusion-5-/, {
+        quality: 'very aesthetic, masterpiece, no text',
+        negative: 'lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts',
+    }],
+    [/^nai-diffusion-4-5-curated/, {
+        quality: 'location, masterpiece, no text',
+        negative: 'blurry, lowres, upscaled, artistic error, scan artifacts, jpeg artifacts, logo, too many watermarks, negative space, blank page',
+    }],
+    [/^nai-diffusion-4-5-/, {
+        quality: 'location, very aesthetic, masterpiece, no text',
+        negative: 'lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page',
+    }],
+    [/^nai-diffusion-4-curated/, {
+        quality: 'amazing quality, very aesthetic, absurdres',
+        negative: 'blurry, lowres, error, worst quality, bad quality, jpeg artifacts, very displeasing, logo, dated, signature',
+    }],
+    [/^nai-diffusion-4-/, {
+        quality: 'no text, best quality, very aesthetic, absurdres',
+        negative: 'blurry, lowres, error, worst quality, bad quality, jpeg artifacts, very displeasing',
+    }],
+    [/furry/, {
+        quality: '{best quality}, {amazing quality}',
+        negative: '{worst quality}, distracting watermark, unfinished, bad quality, upscale, jpeg artifacts',
+    }],
+    [/./, {
+        quality: 'best quality, amazing quality, very aesthetic, absurdres',
+        negative: 'lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, bad quality, watermark, unfinished, displeasing, chromatic aberration, signature, extra digits, artistic error, username, scan',
+    }],
+];
+
+/** How prompts for this model should look. Also used for NovelAI's models at other providers. */
+export function getNovelAIPromptFacts(model) {
+    const id = String(model || '').toLowerCase().replace(/^.*(?=nai-diffusion)/, '');
+    return {
+        ...PROMPT_FACTS.find(([pattern]) => pattern.test(id))[1],
+        hasCharacterPrompts: usesCharacterPrompts(id),
+        hasFurDataset: /^nai-diffusion-(?:5|4-5)-/.test(id),
+        readsSentences: usesCharacterPrompts(id),
+        tokenLimit: /^nai-diffusion-5-full/.test(id) ? 1471 : /^nai-diffusion-5-/.test(id) ? 703 : 512,
+    };
+}
 
 const DEFAULT_SAMPLER = 'k_euler_ancestral';
 const SAMPLERS = new Set([
@@ -83,7 +125,8 @@ function toCondition(base, characters) {
 export function buildNovelAIRequest(request, { width, height }) {
     const { model } = request;
     const prompt = String(request.prompt || '');
-    const negative = request.negative_prompt ?? NOVELAI_DEFAULT_NEGATIVE;
+    // Outside Create there is no negative prompt field.
+    const negative = request.negative_prompt ?? getNovelAIPromptFacts(model).negative;
     const { base, characters } = splitCharacterPrompts(model, prompt);
     const steps = Math.min(MAX_STEPS, Math.max(1, Number(request.steps) || 28));
 

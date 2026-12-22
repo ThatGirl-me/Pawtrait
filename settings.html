@@ -142,7 +142,7 @@
 <details class="nig_card nig_fold">
 <summary><i class="fa-solid fa-robot"></i> Instructions for Enhance</summary>
 <div class="nig_fold_body">
-<div id="nig_studio_general_enhance_field"><textarea id="nig_studio_enhance_system_prompt" class="nig_input" rows="8" placeholder=""></textarea><small class="nig_hint">Placeholders: <code>{{CHARACTERS}}</code> and <code>{{#if CHARACTERS}}...{{/if}}</code>. The block is removed when no characters are chosen.</small><button type="button" id="nig_studio_reset_enhance_prompt" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button></div><div id="nig_studio_nai_enhance_field" style="display:none;"><textarea id="nig_studio_enhance_system_prompt_nai" class="nig_input" rows="8" placeholder=""></textarea><small class="nig_hint">Used with NAI Diffusion models. The answer must be JSON with prompt, negative_prompt and notes.</small><button type="button" id="nig_studio_reset_nai_enhance_prompt" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button></div>
+<div id="nig_studio_general_enhance_field"><textarea id="nig_studio_enhance_system_prompt" class="nig_input" rows="8" placeholder=""></textarea><small class="nig_hint">Placeholders: <code>{{CHARACTERS}}</code> and <code>{{#if CHARACTERS}}...{{/if}}</code>. The block is removed when no characters are chosen. <code>{{FORMAT_RULES}}</code> becomes the right rules for the chosen image model.</small><button type="button" id="nig_studio_reset_enhance_prompt" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button></div><div id="nig_studio_nai_enhance_field" style="display:none;"><textarea id="nig_studio_enhance_system_prompt_nai" class="nig_input" rows="8" placeholder=""></textarea><small class="nig_hint">Used with NAI Diffusion models. <code>{{FORMAT_RULES}}</code> and <code>{{NEGATIVE_BASE}}</code> become the right rules for the chosen model. The answer must be JSON with prompt and negative_prompt.</small><button type="button" id="nig_studio_reset_nai_enhance_prompt" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button></div>
 </div>
 </details>
 </div>
@@ -238,9 +238,13 @@
 <option value="claude-3-haiku">Claude 3 Haiku</option>
 <option value="gemini-2.0-flash">Gemini 2.0 Flash</option></select><button type="button" id="nig_fetch_summarizer_models_btn" class="nig_btn nig_icon_btn" title="Refresh text models" aria-label="Refresh text models"><i class="fa-solid fa-rotate"></i></button><button type="button" id="nig_toggle_summarizer_models_btn" class="nig_btn nig_icon_btn" title="Show all models" aria-label="Show all models"><i class="fa-solid fa-list"></i></button></div>
 </div><div class="nig_field">
+<label for="nig_prompt_format">Prompt style</label>
+<select id="nig_prompt_format" class="nig_input"><option value="auto">Automatic, whatever the image model prefers</option><option value="natural">Sentences</option><option value="tags">Tags</option></select>
+<small class="nig_hint">For Summarize and Enhance. Choose Tags for an SDXL or anime model that Pawtrait does not recognize. NovelAI models always use their own format.</small>
+</div><div class="nig_field">
 <label for="nig_summarizer_system_prompt_template">Instructions for Summarize</label>
 <textarea id="nig_summarizer_system_prompt_template" class="nig_input" rows="8" placeholder=""></textarea>
-<small class="nig_hint">Keep <code>{{APPEARANCE_LINES}}</code> and <code>{{OUTPUT_FORMAT_LINES}}</code>, which add the characters and the answer format.</small>
+<small class="nig_hint">Keep <code>{{APPEARANCE_LINES}}</code>, which adds the characters, and <code>{{FORMAT_RULES}}</code>, which becomes the right writing rules for the chosen image model.</small>
 </div><button type="button" id="nig_reset_summarizer_system_prompt_template" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset instructions</span></button>
 </div>
 </details>
@@ -270,7 +274,7 @@
 <textarea id="nig_system_instruction" class="nig_input" rows="2" placeholder="e.g. Detailed illustration, anime style"></textarea>
 </div><button type="button" id="nig_reset_instruction" class="nig_btn"><i class="fa-solid fa-rotate-left"></i><span>Reset style</span></button><h5 class="nig_subtitle">Quick paint and /pawtrait</h5><label class="nig_check"><input type="checkbox" id="nig_use_avatars" /><span>Show the model the avatars<small>Needs a model that accepts reference images</small></span></label><label class="nig_check"><input type="checkbox" id="nig_use_previous_image" /><span>Show the model the previous picture<small>Keeps the style consistent</small></span></label><label class="nig_check"><input type="checkbox" id="nig_include_descriptions" /><span>Add character descriptions to the prompt</span></label><label class="nig_check"><input type="checkbox" id="nig_include_persona" /><span>Include your persona</span></label><div class="nig_two"><div class="nig_field"><label for="nig_message_depth">Messages to read <output id="nig_message_depth_value">1</output></label><input type="range" id="nig_message_depth" min="1" max="10" value="1" /></div><div class="nig_field">
 <label for="nig_max_prompt_length">Longest prompt, in characters</label>
-<input type="number" id="nig_max_prompt_length" class="nig_input" min="100" max="5000" value="1000" />
+<input type="number" id="nig_max_prompt_length" class="nig_input" min="100" max="5000" value="3000" />
 </div></div><div class="nig_row"><button type="button" id="nig_generate_btn" class="nig_btn nig_soft"><i class="fa-solid fa-image"></i><span>Paint the last message</span></button><button type="button" id="nig_test_prompt_btn" class="nig_btn"><i class="fa-solid fa-eye"></i><span>Preview its prompt</span></button></div><div id="nig_preview_container" class="nig_preview" style="display:none;"><img id="nig_preview_image" alt="" /></div><div id="nig_prompt_preview_block" class="nig_field" style="display:none;"><label for="nig_prompt_preview">Prompt preview</label><textarea id="nig_prompt_preview" class="nig_input" rows="5" readonly></textarea></div>
 </div>
 </details>

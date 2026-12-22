@@ -24,7 +24,8 @@ import { addToGallery, getGalleryImageSrc, getPreviousImage } from './gallery.js
 import { generateImageWithOptions } from './generate.js';
 import { addRuntimeLog } from './logs.js';
 import { getModelRuntimeProfile } from './model-profile.js';
-import { summarizeWithAI } from './prompt.js';
+import { summarizeWithAI, toScene } from './prompt.js';
+import { describePerson } from './prompts.js';
 import { extensionName, getSettings } from './settings.js';
 import { cleanText, detectImageType, escapeHtml } from './util.js';
 
@@ -154,6 +155,8 @@ async function showEditGeneratePopup(messageId) {
 
     // Store original message for reset
     const originalMessage = message.mes;
+    // Extra characters that Summarize already described in the prompt
+    let describedNames = [];
 
     // Update char count on input
     popup.find('#nig_edit_prompt').on('input', function() {
@@ -164,6 +167,7 @@ async function showEditGeneratePopup(messageId) {
     popup.find('#nig_reset_prompt_btn').on('click', function(e) {
         e.stopPropagation();
         const resetPrompt = settings.system_instruction ? settings.system_instruction + '\n\n' : '';
+        describedNames = [];
         popup.find('#nig_edit_prompt').val(resetPrompt + cleanText(originalMessage));
         popup.find('#nig_edit_char_count').text(popup.find('#nig_edit_prompt').val().length);
     });
@@ -199,9 +203,10 @@ async function showEditGeneratePopup(messageId) {
                 additionalCharacters: selectedAdditionalCharacters.map(item => item.name),
             });
 
-            const summary = await summarizeWithAI(originalMessage, charName, userName, selectedAdditionalCharacters);
+            const summary = await summarizeWithAI(toScene([{ name: message.name || charName, text: originalMessage }]), charName, userName, selectedAdditionalCharacters);
             let newPrompt = settings.system_instruction ? settings.system_instruction + '\n\n' : '';
             newPrompt += summary;
+            describedNames = selectedAdditionalCharacters.map(item => item.name);
             popup.find('#nig_edit_prompt').val(newPrompt);
             popup.find('#nig_edit_char_count').text(newPrompt.length);
             toastr.success('Prompt summarized!', 'Pawtrait');
@@ -278,8 +283,8 @@ async function showEditGeneratePopup(messageId) {
                     if (activeRef.avatar) {
                         imageDataUrls.push(`data:${activeRef.avatar.mimeType};base64,${activeRef.avatar.data}`);
                     }
-                    if (activeRef.description) {
-                        activeDescriptionParts.push(`${activeName}: ${activeRef.description}`);
+                    if (activeRef.description && !describedNames.includes(activeName)) {
+                        activeDescriptionParts.push(describePerson(activeName, activeRef.description, userName));
                     }
                 }
 

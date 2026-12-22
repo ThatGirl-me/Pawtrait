@@ -176,26 +176,18 @@ export function isNaiModel(modelId) {
     return /nai-diffusion/i.test(modelId || '');
 }
 
-export function getStudioEnhanceFormat() {
-    const settings = getSettings();
-    const modelId = settings.model || '';
-    const provider = settings.provider || '';
-    const profile = getModelRuntimeProfile(modelId);
-    const family = profile?.family || inferModelFamily(modelId);
+/** SDXL and its anime versions were trained on tags. Nearly everything newer reads sentences better. */
+function readsTags(modelId) {
+    if (/stable-?diffusion-?v?-?3|sd-?3/i.test(modelId)) return false;
+    return /stable-?diffusion|sdxl|sd-?1[.-]?5|animagine|illustrious|noob|pony|wai[-_]|[-_]xl\b/i.test(modelId);
+}
 
-    // NAI format (must be checked before generic tags)
-    if (isNaiModel(modelId)) return 'nai';
-
-    // Tag-based formats
-    if (family === 'stable-diffusion' || family === 'hidream') return 'tags';
-    if (/sdxl|animagine|pony[-_]?diffusion/i.test(modelId)) return 'tags';
-    if (provider === 'custom') return 'tags';
-
-    // Natural language formats
-    if (['gemini-image', 'openai-image', 'flux', 'ideogram', 'recraft', 'seedream'].includes(family)) return 'natural';
-    if (provider === 'pollinations') return 'natural';
-
-    return 'natural';
+/** @returns {'nai' | 'tags' | 'natural'} How to write prompts for the chosen image model */
+export function getPromptFormat() {
+    const { model, prompt_format: choice } = getSettings();
+    if (isNaiModel(model)) return 'nai';
+    if (choice === 'natural' || choice === 'tags') return choice;
+    return readsTags(String(model || '')) ? 'tags' : 'natural';
 }
 
 function collectResolutionTokensFromValue(value, tokens, depth = 0) {

@@ -10,7 +10,7 @@ import {
     getModelAspectRatioOptions,
     getModelImageSizeOptions,
     getModelRuntimeProfile,
-    getStudioEnhanceFormat,
+    getPromptFormat,
     setCachedModels,
     supportsImageInput,
 } from './model-profile.js';
@@ -21,18 +21,14 @@ import { renderShapes, updatePanelStatus } from './panel.js';
 import { escapeHtml, hasOption } from './util.js';
 
 export function updateStudioFormatBadge() {
-    const format = getStudioEnhanceFormat();
+    const format = getPromptFormat();
     const badge = $('#nig_studio_format_badge');
-    if (format === 'nai') {
-        badge.text('NAI Format')
-            .attr('title', 'NAI Diffusion structured format');
-    } else if (format === 'tags') {
-        badge.text('Tags + Prose')
-            .attr('title', 'Model expects tag-based prompts');
-    } else {
-        badge.text('Natural Language')
-            .attr('title', 'Model expects natural language prompts');
-    }
+    const [text, title] = {
+        nai: ['NovelAI format', 'This model reads tags, with one part per character'],
+        tags: ['Tags', 'This model reads short comma-separated tags'],
+        natural: ['Sentences', 'This model reads normal sentences'],
+    }[format];
+    badge.text(text).attr('title', title);
     $('#nig_studio_nai_enhance_field').toggle(format === 'nai');
     $('#nig_studio_general_enhance_field').toggle(format !== 'nai');
 }
@@ -143,7 +139,7 @@ export function updateStudioControlVisibility(modelId = null) {
     }
 
     // Show/hide description prepend checkboxes for NAI models
-    const isNai = getStudioEnhanceFormat() === 'nai';
+    const isNai = getPromptFormat() === 'nai';
     $('#nig_studio_include_descriptions_label').toggle(!isNai);
     $('#nig_studio_include_persona_label').toggle(!isNai);
     $('#nig_studio_nai_char_note').toggle(isNai);

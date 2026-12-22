@@ -4,6 +4,7 @@ import { getContext, name1, saveSettingsDebounced } from './host.js';
 import { getEffectiveCharDescription, getEffectiveUserDescription } from './characters.js';
 import { askTextModel, getTextModelLabel, usesTextProfile } from './chat-request.js';
 import { addRuntimeLog } from './logs.js';
+import { buildSummarizeRequest, cleanPromptAnswer, hasOwnPromptTemplate } from './prompts.js';
 import { defaultSettings, extensionName, getSettings } from './settings.js';
 import { fetchSummarizerModelsFromAPI, findPreferredSummarizerFromCachedModels } from './summarizer-models.js';
 import { cleanText, escapeRegex } from './util.js';
@@ -26,7 +27,7 @@ export function getRecentMessages(depth, fromMessageId = null) {
             messages.unshift({
                 text: message.mes,
                 isUser: message.is_user,
-                name: message.is_user ? (name1 || 'User') : (context.name2 || 'Character'),
+                name: message.name || (message.is_user ? (name1 || 'User') : (context.name2 || 'Character')),
                 messageId: i,
             });
         }
@@ -179,83 +180,46 @@ function formatSummaryForReadability(summary, characterNames = []) {
     return `${charactersBlock}${sceneHeading ? `\n\n${sceneHeading}` : ''}`.trim();
 }
 
+/** Messages as "Name: text", so that a text model knows who "I" and "you" are. */
+export function toScene(messages) {
+    return messages.map(({ name, text }) => `${name}: ${cleanText(text)}`).join('\n\n');
+}
+
 /**
- * Use AI to summarize scene into an image generation prompt
+ * Use AI to turn a scene into an image prompt
+ * @param {string} text
+ * @param {{name: string, description: string}[]} additionalCharacters People who must be in the picture
  */
 export async function summarizeWithAI(text, charName, userName, additionalCharacters = []) {
     const settings = getSettings();
 
-    // Get character descriptions using the effective functions (respects custom overrides)
-    const charDesc = getEffectiveCharDescription();
-    const userDesc = getEffectiveUserDescription();
-
-    const normalizedExtras = [];
-    const seenNames = new Set([String(charName || '').toLowerCase(), String(userName || '').toLowerCase()]);
-    for (const item of Array.isArray(additionalCharacters) ? additionalCharacters : []) {
-        const name = String(item?.name || '').trim();
-        if (!name) continue;
-
-        const key = name.toLowerCase();
-        if (seenNames.has(key)) continue;
-        seenNames.add(key);
-
-        const description = String(item?.description || '').trim() || 'No description available';
-        normalizedExtras.push({ name, description });
+    const people = [{ name: charName || 'Character', description: getEffectiveCharDescription() }];
+    if (settings.include_persona !== false) {
+        people.push({ name: userName || 'User', description: getEffectiveUserDescription() });
     }
-
-    const includePersona = settings.include_persona !== false;
-    const appearanceLines = [
-        `${charName || 'Character'}: ${charDesc || 'No description available'}`,
-        ...(includePersona ? [`${userName || 'User'}: ${userDesc || 'No description available'}`] : []),
-        ...normalizedExtras.map(item => `${item.name}: ${item.description}`),
-    ];
-    const listedCharacterNames = [
-        charName || 'Character',
-        ...(includePersona ? [userName || 'User'] : []),
-        ...normalizedExtras.map(item => item.name),
-    ];
+    for (const { name, description } of additionalCharacters) {
+        if (people.some(person => person.name.toLowerCase() === name.toLowerCase())) continue;
+        people.push({ name, description, mustAppear: true });
+    }
+    const names = people.map(person => person.name);
     addRuntimeLog('info', 'Summarizer started', {
         model: getTextModelLabel(),
-        charName,
-        userName,
-        additionalCharacters: normalizedExtras.map(item => item.name),
-        inputTextLength: String(text || '').length,
+        people: names,
+        inputTextLength: text.length,
     });
 
-    const listedNamesForFormat = [
-        charName || 'Character',
-        ...(includePersona ? [userName || 'User'] : []),
-        ...normalizedExtras.map(item => item.name),
-    ];
-    const outputFormatLines = listedNamesForFormat
-        .filter(Boolean)
-        .map(name => `- ${name}: [Exact appearance details]`)
-        .join('\n');
-
-    const appearanceText = appearanceLines.join('\n\n');
-    const rawTemplate = typeof settings.summarizer_system_prompt_template === 'string'
-        ? settings.summarizer_system_prompt_template
-        : '';
-    const template = rawTemplate.trim().length > 0
-        ? rawTemplate
-        : defaultSettings.summarizer_system_prompt_template;
-
-    const systemPrompt = template
-        .replaceAll('{{APPEARANCE_LINES}}', appearanceText)
-        .replaceAll('{{OUTPUT_FORMAT_LINES}}', outputFormatLines);
-
-    // Clean the text (removes HTML, markdown, etc) and allow up to 6000 chars for better context
-    const cleanedText = typeof text === 'string' ? text : cleanText(text);
-    const userPrompt = `Scene to convert into an image prompt:
-
-${cleanedText.substring(0, 5000)}`;
-
-    const request = { system: systemPrompt, user: userPrompt, maxTokens: 2500, temperature: 0.3 };
+    const request = buildSummarizeRequest(text, people, userName);
+    // Instructions from before version 2.3.0 ask for a list of characters, which needs tidying.
+    const readAnswer = answer => (
+        hasOwnPromptTemplate('summarizer_system_prompt_template')
+            ? formatSummaryForReadability(answer, names)
+            : cleanPromptAnswer(answer)
+    );
 
     try {
         addRuntimeLog('debug', 'Summarizer request body', { model: getTextModelLabel(), ...request });
         const summary = await askTextModel(request);
-        const formattedSummary = formatSummaryForReadability(summary, listedCharacterNames);
+        const formattedSummary = readAnswer(summary);
         addRuntimeLog('info', 'Summarizer completed', {
             model: getTextModelLabel(),
             summaryLength: formattedSummary.length,
@@ -297,7 +261,7 @@ ${cleanedText.substring(0, 5000)}`;
                         model: candidate,
                         summaryLength: retrySummary.length,
                     });
-                    return formatSummaryForReadability(retrySummary, listedCharacterNames);
+                    return readAnswer(retrySummary);
                 } catch (e) {
                     console.error(`[${extensionName}] Retry summarizer error:`, e);
                     addRuntimeLog('error', 'Summarizer retry failed', {
@@ -329,15 +293,18 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
 
     // Get the raw message content
     let rawContent = '';
+    let scene = '';
     const depth = settings.message_depth || 1;
 
     if (messageId !== null || sender !== null) {
         const recentMessages = getRecentMessages(depth, messageId);
         if (recentMessages.length > 0) {
             rawContent = recentMessages.map(msg => msg.text).join('\n\n');
+            scene = toScene(recentMessages);
         }
     } else if (prompt) {
         rawContent = prompt;
+        scene = cleanText(prompt);
     }
     addRuntimeLog('debug', 'Prompt context collected', {
         sender,
@@ -351,11 +318,9 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
         rawContent,
     });
 
-    // If auto-summarize is enabled, send the full cleaned text to AI
     if (settings.auto_summarize && rawContent) {
         try {
-            const cleanedContent = cleanText(rawContent);
-            const summary = await summarizeWithAI(cleanedContent, charName, userName);
+            const summary = await summarizeWithAI(scene, charName, userName);
 
             // Add system instruction prefix if set
             let finalPrompt = '';
@@ -424,7 +389,7 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
     let fullPrompt = parts.join('\n\n');
 
     // Truncate if too long
-    const maxLength = settings.max_prompt_length || 1000;
+    const maxLength = settings.max_prompt_length || defaultSettings.max_prompt_length;
     if (fullPrompt.length > maxLength) {
         // Try to truncate at a sentence boundary
         let truncated = fullPrompt.substring(0, maxLength - 3);

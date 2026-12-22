@@ -12,7 +12,8 @@ import {
 } from './models-ui.js';
 import { setCachedModels } from './model-profile.js';
 import { getActiveProvider } from './providers/index.js';
-import { defaultSettings, getCurrentApiKey, getSettings, setCurrentApiKey } from './settings.js';
+import { builtInPrompts, savePromptTemplate } from './prompts.js';
+import { getCurrentApiKey, getSettings, setCurrentApiKey } from './settings.js';
 import { fetchSummarizerModelsFromAPI, toggleSummarizerModelList, updateTextProfileDropdown } from './summarizer-models.js';
 
 export function bindConnectionEvents() {
@@ -139,21 +140,27 @@ export function bindConnectionEvents() {
     });
 
     $('#nig_summarizer_system_prompt_template').on('input', function() {
-        getSettings().summarizer_system_prompt_template = $(this).val();
+        savePromptTemplate('summarizer_system_prompt_template', $(this).val());
         saveSettingsDebounced();
     });
 
     // Persist long-form edits promptly when focus is lost.
     $('#nig_summarizer_system_prompt_template').on('change', function() {
-        getSettings().summarizer_system_prompt_template = $(this).val();
+        savePromptTemplate('summarizer_system_prompt_template', $(this).val());
         saveSettings();
     });
 
     $('#nig_reset_summarizer_system_prompt_template').on('click', function() {
-        getSettings().summarizer_system_prompt_template = defaultSettings.summarizer_system_prompt_template;
-        $('#nig_summarizer_system_prompt_template').val(defaultSettings.summarizer_system_prompt_template);
+        getSettings().summarizer_system_prompt_template = '';
+        $('#nig_summarizer_system_prompt_template').val(builtInPrompts.summarizer_system_prompt_template);
         saveSettings();
         toastr.info('Summarizer prompt reset.', 'Pawtrait');
+    });
+
+    $('#nig_prompt_format').on('change', function() {
+        getSettings().prompt_format = $(this).val();
+        updateStudioFormatBadge();
+        saveSettingsDebounced();
     });
 
     $('#nig_fetch_models_btn').on('click', () => fetchModelsFromAPI(false));
