@@ -2,9 +2,9 @@
 
 import { getContext, name1, saveSettingsDebounced } from './host.js';
 import { getEffectiveCharDescription, getEffectiveUserDescription } from './characters.js';
-import { sendChatRequest } from './chat-request.js';
+import { askTextModel, getTextModelLabel, usesTextProfile } from './chat-request.js';
 import { addRuntimeLog } from './logs.js';
-import { defaultSettings, extensionName, getCurrentApiKey, getSettings } from './settings.js';
+import { defaultSettings, extensionName, getSettings } from './settings.js';
 import { fetchSummarizerModelsFromAPI, findPreferredSummarizerFromCachedModels } from './summarizer-models.js';
 import { cleanText, escapeRegex } from './util.js';
 
@@ -185,10 +185,6 @@ function formatSummaryForReadability(summary, characterNames = []) {
 export async function summarizeWithAI(text, charName, userName, additionalCharacters = []) {
     const settings = getSettings();
 
-    if (!getCurrentApiKey()) {
-        throw new Error('API key required for summarization');
-    }
-
     // Get character descriptions using the effective functions (respects custom overrides)
     const charDesc = getEffectiveCharDescription();
     const userDesc = getEffectiveUserDescription();
@@ -219,7 +215,7 @@ export async function summarizeWithAI(text, charName, userName, additionalCharac
         ...normalizedExtras.map(item => item.name),
     ];
     addRuntimeLog('info', 'Summarizer started', {
-        model: settings.summarizer_model,
+        model: getTextModelLabel(),
         charName,
         userName,
         additionalCharacters: normalizedExtras.map(item => item.name),
@@ -254,24 +250,14 @@ export async function summarizeWithAI(text, charName, userName, additionalCharac
 
 ${cleanedText.substring(0, 5000)}`;
 
-    const chatBody = {
-        model: settings.summarizer_model,
-        messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-        ],
-        max_tokens: 2500,
-        temperature: 0.3,
-    };
+    const request = { system: systemPrompt, user: userPrompt, maxTokens: 2500, temperature: 0.3 };
 
     try {
-        addRuntimeLog('debug', 'Summarizer request body', chatBody);
-        const respJson = await sendChatRequest(chatBody);
-        const summary = respJson.choices?.[0]?.message?.content?.trim();
-        if (!summary) throw new Error('No summary returned');
+        addRuntimeLog('debug', 'Summarizer request body', { model: getTextModelLabel(), ...request });
+        const summary = await askTextModel(request);
         const formattedSummary = formatSummaryForReadability(summary, listedCharacterNames);
         addRuntimeLog('info', 'Summarizer completed', {
-            model: chatBody.model,
+            model: getTextModelLabel(),
             summaryLength: formattedSummary.length,
             summaryPreview: formattedSummary.substring(0, 1200),
         });
@@ -279,13 +265,13 @@ ${cleanedText.substring(0, 5000)}`;
     } catch (err) {
         console.error(`[${extensionName}] Summarizer error:`, err);
         addRuntimeLog('error', 'Summarizer failed', {
-            model: chatBody.model,
+            model: getTextModelLabel(),
             error: err,
         });
         const msg = (err?.message || '').toString().toLowerCase();
 
-        // Detect model missing or provider route errors and try fallback
-        if (msg.includes('model_not_found') || msg.includes('model not found') || msg.includes('503')) {
+        // Detect model missing or provider route errors and try fallback. A profile's model is the user's own choice.
+        if (!usesTextProfile() && (msg.includes('model_not_found') || msg.includes('model not found') || msg.includes('503'))) {
             toastr.warning(`Summarizer model "${settings.summarizer_model}" not available. Trying to find an alternative...`, 'Pawtrait');
 
             // Refresh chat models silently
@@ -304,18 +290,14 @@ ${cleanedText.substring(0, 5000)}`;
                 });
 
                 try {
-                    chatBody.model = candidate;
-                    addRuntimeLog('debug', 'Summarizer retry request body', chatBody);
-                    const retryResp = await sendChatRequest(chatBody);
-                    const retrySummary = retryResp.choices?.[0]?.message?.content?.trim();
-                    if (retrySummary) {
-                        toastr.success('Summarizer succeeded with alternative model.', 'Pawtrait');
-                        addRuntimeLog('info', 'Summarizer retry succeeded', {
-                            model: candidate,
-                            summaryLength: retrySummary.length,
-                        });
-                        return formatSummaryForReadability(retrySummary, listedCharacterNames);
-                    }
+                    addRuntimeLog('debug', 'Summarizer retry request body', { model: candidate, ...request });
+                    const retrySummary = await askTextModel(request);
+                    toastr.success('Summarizer succeeded with alternative model.', 'Pawtrait');
+                    addRuntimeLog('info', 'Summarizer retry succeeded', {
+                        model: candidate,
+                        summaryLength: retrySummary.length,
+                    });
+                    return formatSummaryForReadability(retrySummary, listedCharacterNames);
                 } catch (e) {
                     console.error(`[${extensionName}] Retry summarizer error:`, e);
                     addRuntimeLog('error', 'Summarizer retry failed', {
@@ -370,7 +352,7 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
     });
 
     // If auto-summarize is enabled, send the full cleaned text to AI
-    if (settings.auto_summarize && getCurrentApiKey() && rawContent) {
+    if (settings.auto_summarize && rawContent) {
         try {
             const cleanedContent = cleanText(rawContent);
             const summary = await summarizeWithAI(cleanedContent, charName, userName);
@@ -383,7 +365,7 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
             finalPrompt += summary;
 
             addRuntimeLog('info', 'Prompt built (auto-summarized)', {
-                model: settings.summarizer_model,
+                model: getTextModelLabel(),
                 length: finalPrompt.length,
                 prompt: finalPrompt,
             });
@@ -393,6 +375,7 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
             addRuntimeLog('warn', 'Auto-summarize failed, using manual prompt build', {
                 error,
             });
+            toastr.warning(`Could not summarize, so the message text is used instead. ${error.message}`, 'Pawtrait');
             // Fall through to manual processing
         }
     }

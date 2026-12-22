@@ -25,6 +25,7 @@ export const defaultSettings = {
     // Summarizer Settings
     auto_summarize: false,
     summarizer_model: 'deepseek-chat-cheaper',
+    text_profile_id: '', // Connection profile for text requests. Empty: use the image provider.
     summarizer_system_prompt_template: `You are an image prompt generator for AI art.
 
 CHARACTER APPEARANCES (COPY THESE EXACTLY - do not paraphrase or change details):
@@ -48,6 +49,9 @@ Characters:
 Scene: [2-3 descriptive sentences]
 `,
 
+    // Look of Pawtrait itself
+    ui_look: 'auto', // 'auto' | 'day' | 'night' | 'match'
+
     // Character Description Settings
     char_descriptions: {}, // { "character_name": "custom_description" }
     persona_descriptions: {}, // { "persona_key": "custom_description" }
@@ -66,7 +70,7 @@ Scene: [2-3 descriptive sentences]
     gallery: [],
     log_autoscroll: true,
 
-    // Studio Settings (independent from Generation tab)
+    // Studio Settings (independent from painting from chat)
     studio_prompt: '',
     studio_negative_prompt: '',
     studio_aspect_ratio: '1:1',

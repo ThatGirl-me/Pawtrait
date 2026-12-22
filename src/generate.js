@@ -1,4 +1,4 @@
-/** The Generation tab and /pawtrait. */
+/** Painting from chat: its settings, quick paint and /pawtrait. */
 
 import { saveSettings, saveSettingsDebounced } from './host.js';
 import { getCharacterAvatar, getUserAvatar } from './characters.js';
@@ -185,7 +185,7 @@ export function bindPromptPreview() {
     });
 }
 
-/** Generates with the Generation tab's settings from a finished prompt. */
+/** Generates with the settings for painting from chat from a finished prompt. */
 export async function generateImageWithOptions(prompt, references = []) {
     requireApiAccess();
     const settings = getSettings();
@@ -197,7 +197,7 @@ export async function generateImageWithOptions(prompt, references = []) {
     }));
 }
 
-/** Builds the prompt and reference images from the Generation tab's settings, then generates. */
+/** Builds the prompt and reference images from the settings for painting from chat, then generates. */
 async function generateImageFromPrompt(text, sender = null, messageId = null) {
     requireApiAccess();
     const settings = getSettings();

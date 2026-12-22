@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/github/stars/ThatGirl-me/Pawtrait?style=for-the-badge&label=%E2%AD%90%20stars&color=ff9ecf">
 <img src="https://img.shields.io/github/forks/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%8D%B4%20forks&color=ffb7d5">
 <img src="https://img.shields.io/github/last-commit/ThatGirl-me/Pawtrait?style=for-the-badge&label=%F0%9F%93%85%20last%20commit&color=ffa6cc">
-<img src="https://img.shields.io/badge/🦴%20version-v2.0.0-ff9ecf?style=for-the-badge&color=ffa6cc">
+<img src="https://img.shields.io/badge/🦴%20version-v2.2.0-ff9ecf?style=for-the-badge&color=ffa6cc">
 
 
 </p>
@@ -39,7 +39,20 @@ Made with paws. Made with love. 🐾💗
 ---
 ## 🔄 Updates 
 
-### 🆕 What’s New — v2.0.0
+### 🆕 What’s New — v2.2.0
+
+- **New look: Sketchbook.** Paper, tape and pencil lines, with a day and a night version that follow your app. Prefer your app's own colors? Choose Settings → Look → Match my app.
+- **Open big:** Pawtrait can fill a large window, with the picture on one side and the controls on the other. The button is in the panel, and Pawtrait is also in the magic wand menu next to the chat box.
+- **Four tabs instead of six.** Create is what Studio was. Connection, Generation and Logs are now sections of Settings. Every setting is still there, and your saved ones carry over.
+- Choose who is in a picture by clicking their faces, and its shape by clicking Tall, Square or Wide.
+- The gallery has bigger pictures, and **Use this prompt again** puts an old prompt back into Create.
+
+### Earlier — v2.1.0
+
+- **Summarize, Enhance and Auto negative can use your connection profiles.** Pick one under Settings → Text AI → Who writes? It uses the profile's own model and key, so your image provider no longer has to offer chat models.
+- If Auto-Summarize fails, a message now says why. Before, the plain message text was used without telling you.
+
+### Earlier — v2.0.0
 
 Everything from v1.4.0 to v1.7.0 below, released together: direct NovelAI, newer OpenRouter and NanoGPT image APIs, a gallery stored as files, and many fixes. Pawtrait is now tested automatically with SillyBunny's staging branch and SillyTavern's release version.
 
@@ -141,33 +154,40 @@ https://github.com/Cheesedozer/Pawtrait-API-Endpoint-fix
 ## 🚀 Quick Start
 
 1. Open **Extensions → Pawtrait 🐾**
-2. Go to **Connection**
+2. Go to **Settings**
 3. Pick a **Provider**
 4. Paste your **API Key**
 5. Hit **Fetch Models**
 6. Pick your **Model**
 
 Then:
-✨ Click 🐾 under a message  
+✨ Describe a picture in **Create** and press **Paint it**  
+✨ Or click 🐾 under a message  
 ✨ Edit prompt (optional)  
 ✨ Generate and enjoy 🎨
 
 ---
 
-## ⚙️ Settings
+## 🗂️ The four tabs
 
-### 🔌 Connection
+### 🖌️ Create
+- Describe a picture, click the faces of who is in it, pick a shape, and press **Paint it**
+- **Enhance** lets AI improve your prompt
+- Styles, artists, negative prompt and NovelAI's own controls are in the sections below the button
+- **Open big** gives you more room
+
+### ⚙️ Settings: Image provider and Text AI
 - Choose Provider
 - Add API Key (per provider)
 - Fetch Models
-- Optionally: enable AI summarizer
+- Let AI turn chat text into image prompts, with your image provider or one of your connection profiles
 
 ### 👤 Characters
 - Add your **Character visual overrides**
 - Add **Persona visual overrides**
 - Store per-character/paw
 
-### 🎨 Generation
+### 💬 Settings: Painting from chat
 - Aspect ratio
 - Context message depth
 - Use avatar references
@@ -178,8 +198,8 @@ Then:
 
 
 ### 🖼️ Gallery
-- Browse all generated images
-- View fullscreen
+- Browse your newest 50 images
+- Click one to see it large or use its prompt again
 - Delete individual or clear all
 - Files are in `user/images/pawtrait-gallery`. SillyTavern's clean-up tool (Data Maid) lists them as unused because it only checks chats, so skip that folder there.
 - Versions before 1.7.0 cannot show these images, but the files stay in the folder.
@@ -215,7 +235,7 @@ Perfect for:
 
 - Write `scene | girl, red hair | boy, blue coat` to give each character their own prompt (V4 and newer; up to 6 characters, or 22 on V5).
 - Every size Pawtrait offers is one megapixel or less. More than 28 steps costs Anlas, and V5 also has a usage limit on Opus.
-- Outside Studio there is no negative prompt box, so a short standard one is used.
+- Outside Create there is no negative prompt box, so a short standard one is used.
 - Reference images are not supported yet.
 - Summarize and Enhance use NovelAI’s own text models with the same token.
 
@@ -279,6 +299,9 @@ There is no build step. `index.js` starts the extension, and the rest is in `src
 
 - `src/catalog.js`: reads what each OpenRouter and NanoGPT model accepts from their model lists.
 - `src/gallery.js`: the gallery and its files.
+- `src/panel.js` and `src/studio.js`: the panel, the large window and the Create tab.
+- `style.css`: the colors are at the top, once for each look.
+- `fonts/`: Gaegu and Nunito, included so that nothing loads from another website. Both use the SIL Open Font License, which is in the same folder.
 - `src/providers/`: one file per provider. `index.js` there explains how to add one.
 - `src/image-request.js`: builds the request that every provider receives.
 - `src/host.js`: everything imported from SillyTavern or SillyBunny.

@@ -21,14 +21,17 @@ import {
     updateActiveCharactersList,
     updateSavedCharactersList,
 } from './src/characters.js';
+import { getTextModelLabel } from './src/chat-request.js';
 import { bindConnectionEvents, bindConnectionTest } from './src/connection.js';
 import { moveGalleryToFiles } from './src/gallery.js';
 import { bindGenerationEvents, bindPromptPreview, slashCommandHandler } from './src/generate.js';
 import { addRuntimeLog, bindLogEvents } from './src/logs.js';
 import { bindMessageButton, injectAllMessageButtons } from './src/message-popup.js';
-import { bindTabEvents, loadSettings } from './src/settings-ui.js';
+import { bindPanelEvents } from './src/panel.js';
+import { loadSettings } from './src/settings-ui.js';
 import { extensionName, getSettings } from './src/settings.js';
-import { bindStudioEvents, populateStudioPersonaDropdown, studioSlashCommandHandler } from './src/studio.js';
+import { updateTextProfileDropdown } from './src/summarizer-models.js';
+import { bindStudioEvents, refreshStudioPeople, studioSlashCommandHandler } from './src/studio.js';
 
 jQuery(async () => {
     addRuntimeLog('info', 'Pawtrait extension initializing');
@@ -51,7 +54,7 @@ jQuery(async () => {
     addRuntimeLog('info', 'Settings loaded', {
         provider: getSettings().provider,
         model: getSettings().model,
-        summarizer: getSettings().summarizer_model,
+        summarizer: getTextModelLabel(),
     });
 
     // Delayed refresh of character dropdown to ensure characters are loaded
@@ -59,10 +62,10 @@ jQuery(async () => {
     setTimeout(populateActiveCharacterDropdown, 1100);
     setTimeout(updateActiveCharactersList, 1200);
 
-    bindTabEvents();
     bindLogEvents();
     bindConnectionEvents();
     bindConnectionTest();
+    bindPanelEvents(); // After the connection events, because it shows their result.
     bindCharacterEvents();
     bindGenerationEvents();
     bindPromptPreview();
@@ -76,10 +79,11 @@ jQuery(async () => {
         setTimeout(injectAllMessageButtons, 100);
         setTimeout(populateCharacterDropdown, 200);
         setTimeout(populateActiveCharacterDropdown, 250);
-        setTimeout(populateStudioPersonaDropdown, 300);
+        setTimeout(refreshStudioPeople, 300);
         updateActiveCharactersList();
         updateSavedCharactersList();
     });
+    eventSource.on(event_types.PERSONA_CHANGED, refreshStudioPeople);
     eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, () => setTimeout(injectAllMessageButtons, 100));
     eventSource.on(event_types.CHAT_CREATED, () => setTimeout(injectAllMessageButtons, 100));
     eventSource.on(event_types.CHARACTER_PAGE_LOADED, () => {
@@ -90,9 +94,15 @@ jQuery(async () => {
     eventSource.on(event_types.APP_READY, () => {
         setTimeout(populateCharacterDropdown, 500);
         setTimeout(populateActiveCharacterDropdown, 600);
-        setTimeout(populateStudioPersonaDropdown, 700);
+        setTimeout(refreshStudioPeople, 700);
         updateActiveCharactersList();
+        updateTextProfileDropdown();
     });
+
+    // The profile list changes when a profile is added, edited or deleted.
+    for (const type of ['CREATED', 'UPDATED', 'DELETED']) {
+        eventSource.on(event_types[`CONNECTION_PROFILE_${type}`], () => setTimeout(updateTextProfileDropdown));
+    }
 
     setTimeout(injectAllMessageButtons, 500);
 
