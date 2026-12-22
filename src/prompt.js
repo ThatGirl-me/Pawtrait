@@ -1,13 +1,27 @@
 /** Turns chat messages into image prompts. */
 
 import { getContext, name1, saveSettingsDebounced } from './host.js';
-import { getEffectiveCharDescription, getEffectiveUserDescription } from './characters.js';
+import { getEffectiveCharacterDescriptionByName, getEffectiveUserDescription, loadCharacterCards } from './characters.js';
 import { askTextModel, getTextModelLabel, usesTextProfile } from './chat-request.js';
 import { addRuntimeLog } from './logs.js';
 import { buildSummarizeRequest, cleanPromptAnswer, hasOwnPromptTemplate } from './prompts.js';
 import { defaultSettings, extensionName, getSettings } from './settings.js';
 import { fetchSummarizerModelsFromAPI, findPreferredSummarizerFromCachedModels } from './summarizer-models.js';
 import { cleanText, escapeRegex } from './util.js';
+
+/**
+ * The characters these messages are about. A group chat has no current character, so there it is everyone who
+ * speaks, or else the last one who did.
+ */
+export function getSceneCharacters(messages = []) {
+    const { groupId, name2, chat } = getContext();
+    if (!groupId) return [name2 || 'Character'];
+
+    const speakers = new Set(messages.filter(message => !message.isUser && message.name).map(message => message.name));
+    if (speakers.size > 0) return [...speakers];
+    const last = (chat || []).filter(message => !message.is_user && !message.is_system && message.name).at(-1);
+    return [last?.name || name2 || 'Character'];
+}
 
 export function getRecentMessages(depth, fromMessageId = null) {
     const context = getContext();
@@ -188,18 +202,20 @@ export function toScene(messages) {
 /**
  * Use AI to turn a scene into an image prompt
  * @param {string} text
- * @param {{name: string, description: string}[]} additionalCharacters People who must be in the picture
+ * @param {{name: string, description?: string, mustAppear?: boolean}[]} additionalCharacters
  */
 export async function summarizeWithAI(text, charName, userName, additionalCharacters = []) {
     const settings = getSettings();
 
-    const people = [{ name: charName || 'Character', description: getEffectiveCharDescription() }];
+    await loadCharacterCards([charName, ...additionalCharacters.map(({ name }) => name)]);
+    const people = [{ name: charName || 'Character', description: getEffectiveCharacterDescriptionByName(charName) }];
     if (settings.include_persona !== false) {
         people.push({ name: userName || 'User', description: getEffectiveUserDescription() });
     }
-    for (const { name, description } of additionalCharacters) {
-        if (people.some(person => person.name.toLowerCase() === name.toLowerCase())) continue;
-        people.push({ name, description, mustAppear: true });
+    for (const { name, mustAppear } of additionalCharacters) {
+        const known = people.find(person => person.name.toLowerCase() === name.toLowerCase());
+        if (known) known.mustAppear ||= mustAppear;
+        else people.push({ name, description: getEffectiveCharacterDescriptionByName(name), mustAppear });
     }
     const names = people.map(person => person.name);
     addRuntimeLog('info', 'Summarizer started', {
@@ -288,7 +304,7 @@ export async function summarizeWithAI(text, charName, userName, additionalCharac
 export async function buildPromptText(prompt, sender = null, messageId = null) {
     const settings = getSettings();
     const context = getContext();
-    const charName = context.name2 || 'Character';
+    let sceneCharacters = getSceneCharacters();
     const userName = name1 || 'User';
 
     // Get the raw message content
@@ -301,11 +317,13 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
         if (recentMessages.length > 0) {
             rawContent = recentMessages.map(msg => msg.text).join('\n\n');
             scene = toScene(recentMessages);
+            sceneCharacters = getSceneCharacters(recentMessages);
         }
     } else if (prompt) {
         rawContent = prompt;
         scene = cleanText(prompt);
     }
+    const [charName, ...otherNames] = sceneCharacters;
     addRuntimeLog('debug', 'Prompt context collected', {
         sender,
         messageId,
@@ -320,7 +338,7 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
 
     if (settings.auto_summarize && rawContent) {
         try {
-            const summary = await summarizeWithAI(scene, charName, userName);
+            const summary = await summarizeWithAI(scene, charName, userName, otherNames.map(name => ({ name })));
 
             // Add system instruction prefix if set
             let finalPrompt = '';
@@ -357,7 +375,8 @@ export async function buildPromptText(prompt, sender = null, messageId = null) {
     if (settings.include_descriptions) {
         const descParts = [];
 
-        const charDesc = getEffectiveCharDescription();
+        await loadCharacterCards([charName]);
+        const charDesc = getEffectiveCharacterDescriptionByName(charName);
         if (charDesc) {
             const shortDesc = cleanText(charDesc).substring(0, 300);
             descParts.push(`${charName}: ${shortDesc}`);

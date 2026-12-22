@@ -17,6 +17,7 @@ import {
     getCharacterAvatarByName,
     getEffectiveCharacterDescriptionByName,
     getUserAvatar,
+    loadCharacterCards,
 } from './characters.js';
 import { showErrorPopup } from './error-popup.js';
 import { getFaceHtml } from './faces.js';
@@ -24,9 +25,9 @@ import { addToGallery, getGalleryImageSrc, getPreviousImage } from './gallery.js
 import { generateImageWithOptions } from './generate.js';
 import { addRuntimeLog } from './logs.js';
 import { getModelRuntimeProfile } from './model-profile.js';
-import { summarizeWithAI, toScene } from './prompt.js';
-import { describePerson } from './prompts.js';
-import { extensionName, getSettings } from './settings.js';
+import { getSceneCharacters, summarizeWithAI, toScene } from './prompt.js';
+import { describePerson, fitDescriptions } from './prompts.js';
+import { defaultSettings, extensionName, getSettings } from './settings.js';
 import { cleanText, detectImageType, escapeHtml } from './util.js';
 
 function injectMessageButton(messageId) {
@@ -90,6 +91,7 @@ async function showEditGeneratePopup(messageId) {
 
     // Active characters can be used as extra references here
     const activeCharNames = getActiveCharacterNames().filter(name => name && name !== charName);
+    await loadCharacterCards(activeCharNames);
     const activeCharacterRefs = (await Promise.all(activeCharNames.map(async (name) => {
         const avatar = await getCharacterAvatarByName(name);
         const description = getEffectiveCharacterDescriptionByName(name);
@@ -195,7 +197,7 @@ async function showEditGeneratePopup(messageId) {
 
                 selectedAdditionalCharacters.push({
                     name: activeName,
-                    description: activeRef.description || '',
+                    mustAppear: true,
                 });
             });
             addRuntimeLog('debug', 'Edit popup summarize requested', {
@@ -203,7 +205,8 @@ async function showEditGeneratePopup(messageId) {
                 additionalCharacters: selectedAdditionalCharacters.map(item => item.name),
             });
 
-            const summary = await summarizeWithAI(toScene([{ name: message.name || charName, text: originalMessage }]), charName, userName, selectedAdditionalCharacters);
+            const [sceneCharacter] = getSceneCharacters([{ name: message.name, isUser: message.is_user }]);
+            const summary = await summarizeWithAI(toScene([{ name: message.name || sceneCharacter, text: originalMessage }]), sceneCharacter, userName, selectedAdditionalCharacters);
             let newPrompt = settings.system_instruction ? settings.system_instruction + '\n\n' : '';
             newPrompt += summary;
             describedNames = selectedAdditionalCharacters.map(item => item.name);
@@ -289,7 +292,11 @@ async function showEditGeneratePopup(messageId) {
                 }
 
                 if (activeDescriptionParts.length > 0) {
-                    finalPrompt = `${promptText}\n\nReference characters:\n${activeDescriptionParts.join('\n\n')}`;
+                    // Image models get what fits. The text model has read the whole descriptions.
+                    const room = (settings.max_prompt_length || defaultSettings.max_prompt_length) - promptText.length;
+                    const { descriptions, isCut } = fitDescriptions(activeDescriptionParts, Math.max(room, 500 * activeDescriptionParts.length));
+                    finalPrompt = `${promptText}\n\nReference characters:\n${descriptions.join('\n\n')}`;
+                    if (isCut) toastr.info('Character descriptions were shortened to fit. Summarize picks out what matters.', 'Pawtrait');
                 }
             }
             addRuntimeLog('debug', 'Edit popup generate payload assembled', {

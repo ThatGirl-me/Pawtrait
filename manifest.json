@@ -8,7 +8,7 @@
     "css": "style.css",
     "author": "ThatGirl-me",
     "description": "Multi-provider image generation with avatar references and character context. Supports NanoGPT, OpenRouter, LinkAPI, NovelAI, and Pollinations.",
-    "version": "2.3.1",
+    "version": "2.3.2",
     "homePage": "https://github.com/Cheesedozer/Pawtrait-API-Endpoint-fix",
     "manifest_version": 3
 }

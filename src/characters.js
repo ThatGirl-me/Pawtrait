@@ -11,7 +11,7 @@ import {
     user_avatar,
 } from './host.js';
 import { extensionName, getSettings } from './settings.js';
-import { cleanText, escapeHtml, hasOption } from './util.js';
+import { escapeHtml, hasOption, pickDescription } from './util.js';
 
 export function getAvailableCharacters() {
     const context = getContext();
@@ -24,7 +24,27 @@ export function getAvailableCharacters() {
 
 export function getCharacterByName(charName) {
     if (!charName) return null;
-    return getAvailableCharacters().find(char => char?.name === charName) || null;
+    const charList = getAvailableCharacters();
+    // Several cards can have the same name. The one in the open chat is meant.
+    const current = charList[getContext().characterId];
+    return (current?.name === charName && current) || charList.find(char => char?.name === charName) || null;
+}
+
+/**
+ * Loads the cards of these characters. With lazyLoadCharacters switched on, the host only knows the names of
+ * characters until they are opened. Call this before reading descriptions for a request.
+ */
+export async function loadCharacterCards(names) {
+    const context = getContext();
+    for (const name of new Set(names)) {
+        const character = getCharacterByName(name);
+        if (!character?.shallow || !context.unshallowCharacter) continue;
+        try {
+            await context.unshallowCharacter(getAvailableCharacters().indexOf(character));
+        } catch (error) {
+            console.warn(`[${extensionName}] Could not load the card of ${name}:`, error);
+        }
+    }
 }
 
 function normalizeCharacterNames(names) {
@@ -143,7 +163,8 @@ export function updateActiveCharactersList() {
     const sorted = [...activeChars].sort((a, b) => a.localeCompare(b));
     for (const name of sorted) {
         const desc = getEffectiveCharacterDescriptionByName(name);
-        const shortDesc = desc ? (desc.length > 70 ? `${desc.substring(0, 70)}...` : desc) : 'No visual description found';
+        const shortDesc = desc ? (desc.length > 70 ? `${desc.substring(0, 70)}...` : desc)
+            : getCharacterByName(name)?.shallow ? 'Read from the card when needed' : 'No visual description found';
         const exists = !!getCharacterByName(name);
         const status = exists ? '' : ' <small class="nig_hint">(missing)</small>';
 
@@ -159,37 +180,17 @@ export function updateActiveCharactersList() {
     }
 }
 
-/**
- * Load character description - auto-loads from card, shows custom if saved
- */
-function loadCharacterDescription(charName) {
-    if (!charName) {
-        $('#nig_char_description').val('');
-        $('#nig_char_name_label').text('this character');
-        return;
+/** Shows a character's description: the saved one, or else the one from the card. */
+async function loadCharacterDescription(charName) {
+    const box = $('#nig_char_description');
+    $('#nig_char_name_label').text(charName || 'this character');
+    box.val(getEffectiveCharacterDescriptionByName(charName));
+
+    if (!getCharacterByName(charName)?.shallow) return;
+    await loadCharacterCards([charName]);
+    if ($('#nig_char_select').val() === charName && !box.val()) {
+        box.val(getEffectiveCharacterDescriptionByName(charName));
     }
-
-    const settings = getSettings();
-    $('#nig_char_name_label').text(charName);
-
-    // Check if custom description exists
-    const customDesc = settings.char_descriptions?.[charName];
-    if (customDesc) {
-        $('#nig_char_description').val(customDesc);
-    } else {
-        // Load from character card
-        const cardDesc = getCharacterCardDescription(charName);
-        const cleaned = cardDesc ? cleanText(cardDesc).substring(0, 1000) : '';
-        $('#nig_char_description').val(cleaned);
-    }
-}
-
-/**
- * Get the character card description for a character
- */
-export function getCharacterCardDescription(charName) {
-    const char = getCharacterByName(charName);
-    return char?.description || '';
 }
 
 /**
@@ -222,10 +223,6 @@ function resetCharacterDescription() {
     const charName = $('#nig_char_select').val();
     if (!charName) return;
 
-    const cardDesc = getCharacterCardDescription(charName);
-    const cleaned = cardDesc ? cleanText(cardDesc).substring(0, 1000) : '';
-    $('#nig_char_description').val(cleaned);
-
     // Remove custom description
     const settings = getSettings();
     if (settings.char_descriptions?.[charName]) {
@@ -235,6 +232,7 @@ function resetCharacterDescription() {
         updateActiveCharactersList();
         toastr.info(`Reset ${charName} to card description`, 'Pawtrait');
     }
+    loadCharacterDescription(charName);
 }
 
 /**
@@ -303,36 +301,18 @@ export function populatePersonaDropdown() {
 /**
  * Get persona description by key from power_user
  */
-function getPersonaDescriptionFromPowerUser(personaKey) {
+/** A persona's whole description: the saved one, or else the host's own. */
+export function getPersonaDescription(personaKey) {
     if (!personaKey) return '';
-    const desc = power_user.persona_descriptions?.[personaKey];
-    return desc?.description || '';
+    return pickDescription(
+        getSettings().persona_descriptions?.[personaKey],
+        power_user.persona_descriptions?.[personaKey]?.description,
+    );
 }
 
-/**
- * Load persona description - auto-loads from persona, shows custom if saved
- */
 function loadPersonaDescription(personaKey) {
-    if (!personaKey) {
-        $('#nig_persona_description').val('');
-        $('#nig_persona_name_label').text('this persona');
-        return;
-    }
-
-    const settings = getSettings();
-    const personaName = power_user.personas?.[personaKey] || personaKey;
-    $('#nig_persona_name_label').text(personaName);
-
-    // Check if custom description exists
-    const customDesc = settings.persona_descriptions?.[personaKey];
-    if (customDesc) {
-        $('#nig_persona_description').val(customDesc);
-    } else {
-        // Load from persona
-        const personaDesc = getPersonaDescriptionFromPowerUser(personaKey);
-        const cleaned = personaDesc ? cleanText(personaDesc).substring(0, 1000) : '';
-        $('#nig_persona_description').val(cleaned);
-    }
+    $('#nig_persona_name_label').text(personaKey ? power_user.personas?.[personaKey] || personaKey : 'this persona');
+    $('#nig_persona_description').val(getPersonaDescription(personaKey));
 }
 
 /**
@@ -366,10 +346,6 @@ function resetPersonaDescription() {
     const personaKey = $('#nig_persona_select').val();
     if (!personaKey) return;
 
-    const personaDesc = getPersonaDescriptionFromPowerUser(personaKey);
-    const cleaned = personaDesc ? cleanText(personaDesc).substring(0, 1000) : '';
-    $('#nig_persona_description').val(cleaned);
-
     // Remove custom description
     const settings = getSettings();
     const personaName = power_user.personas?.[personaKey] || personaKey;
@@ -380,6 +356,7 @@ function resetPersonaDescription() {
         updateSavedPersonasList();
         toastr.info(`Reset ${personaName} to default description`, 'Pawtrait');
     }
+    loadPersonaDescription(personaKey);
 }
 
 /**
@@ -414,76 +391,24 @@ export function updateSavedPersonasList() {
     }
 }
 
-/**
- * Get the effective character description for a specific character name
- * Priority: custom description > character card description
- */
+/** A character's whole description: the saved one, or else the one from the card. */
 export function getEffectiveCharacterDescriptionByName(charName) {
-    const settings = getSettings();
     if (!charName) return '';
-
-    if (settings.char_descriptions && settings.char_descriptions[charName]) {
-        return cleanText(settings.char_descriptions[charName]).substring(0, 500);
-    }
-
-    const cardDesc = getCharacterCardDescription(charName);
-    return cardDesc ? cleanText(cardDesc).substring(0, 500) : '';
+    return pickDescription(getSettings().char_descriptions?.[charName], getCharacterByName(charName)?.description);
 }
 
-/**
- * Get the effective character description for the current character
- * Priority: custom description > character card description
- */
-export function getEffectiveCharDescription() {
-    const context = getContext();
-
-    // Get current character name
-    const charList = getAvailableCharacters();
-    const currentChar = charList[context.characterId];
-    const charName = currentChar?.name;
-
-    const description = getEffectiveCharacterDescriptionByName(charName);
-    if (description) return description;
-
-    return '';
-}
-
-/**
- * Get the effective user description
- * Priority: custom persona description > persona description > current persona
- */
+/** The whole description of the current persona, or nothing if the persona is switched off. */
 export function getEffectiveUserDescription() {
     const settings = getSettings();
+    if (settings.include_persona === false) return '';
 
-    if (settings.include_persona === false) {
-        return '';
-    }
-
-    // Get the current user avatar filename - this is the key used for personas
-    const currentAvatarKey = user_avatar;
-
-    // First check for custom description using the avatar key (most reliable)
-    if (currentAvatarKey && settings.persona_descriptions && settings.persona_descriptions[currentAvatarKey]) {
-        return settings.persona_descriptions[currentAvatarKey];
-    }
-
-    // Try all saved persona descriptions and check if any matches the current user
-    const personas = power_user.personas || {};
-    for (const [key, personaName] of Object.entries(personas)) {
-        if (settings.persona_descriptions && settings.persona_descriptions[key]) {
-            // Check if this persona matches current user name or avatar
-            if (personaName === name1 || key === currentAvatarKey) {
-                return settings.persona_descriptions[key];
-            }
-        }
-    }
-
-    // Fall back to current persona description from power_user
-    if (power_user.persona_description) {
-        return cleanText(power_user.persona_description).substring(0, 500);
-    }
-
-    return '';
+    const saved = settings.persona_descriptions || {};
+    // The avatar's file name is the key of a persona. A saved one with the same name also counts.
+    const key = saved[user_avatar] ? user_avatar : Object.entries(power_user.personas || {})
+        .find(([personaKey, personaName]) => saved[personaKey] && personaName === name1)?.[0];
+    return pickDescription(saved[key], key && key !== user_avatar
+        ? power_user.persona_descriptions?.[key]?.description
+        : power_user.persona_description);
 }
 
 export async function getUserAvatar() {

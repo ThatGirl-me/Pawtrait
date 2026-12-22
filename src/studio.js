@@ -5,7 +5,9 @@ import {
     getAvailableCharacters,
     getCharacterAvatarByName,
     getCharacterByName,
-    getCharacterCardDescription,
+    getEffectiveCharacterDescriptionByName,
+    getPersonaDescription,
+    loadCharacterCards,
 } from './characters.js';
 import { askTextModel, getTextModelLabel, getTextModelProblem } from './chat-request.js';
 import { showErrorPopup } from './error-popup.js';
@@ -27,7 +29,7 @@ import {
     savePromptTemplate,
 } from './prompts.js';
 import { defaultSettings, extensionName, getCurrentApiKey, getSettings } from './settings.js';
-import { cleanText, escapeHtml, hasOption } from './util.js';
+import { escapeHtml, hasOption } from './util.js';
 
 // ── Studio Character Management ──
 function populateStudioCharacterDropdown() {
@@ -98,8 +100,9 @@ export function updateStudioCharactersList() {
 
     const faces = [...names].map(name => {
         const character = getCharacterByName(name);
-        const description = getEffectiveCharacterDescriptionForStudio(name);
-        const title = !character ? 'This character no longer exists' : description.substring(0, 200) || 'No visual description yet. Add one in the Characters tab.';
+        const description = getEffectiveCharacterDescriptionByName(name);
+        const title = !character ? 'This character no longer exists' : description.substring(0, 200)
+            || (character.shallow ? name : 'No visual description yet. Add one in the Characters tab.');
         return `
             <button type="button" class="nig_face" data-name="${escapeHtml(name)}" aria-pressed="${chosen.includes(name)}" title="${escapeHtml(title)}">
                 ${getFaceHtml(name, getFaceUrl('avatar', character?.avatar))}
@@ -200,31 +203,6 @@ function populateStudioPersonaDropdown() {
     }
 }
 
-function getEffectiveCharacterDescriptionForStudio(charName) {
-    const settings = getSettings();
-    if (!charName) return '';
-
-    if (settings.char_descriptions && settings.char_descriptions[charName]) {
-        return cleanText(settings.char_descriptions[charName]).substring(0, 100000);
-    }
-
-    const cardDesc = getCharacterCardDescription(charName);
-    return cardDesc ? cleanText(cardDesc).substring(0, 100000) : '';
-}
-
-function getStudioPersonaDescription(personaKey) {
-    if (!personaKey) return '';
-    const settings = getSettings();
-    if (settings.persona_descriptions?.[personaKey]) {
-        return cleanText(settings.persona_descriptions[personaKey]).substring(0, 100000);
-    }
-    const puDesc = power_user.persona_descriptions?.[personaKey];
-    if (puDesc?.description) {
-        return cleanText(puDesc.description).substring(0, 100000);
-    }
-    return '';
-}
-
 async function getStudioPersonaAvatar(personaKey) {
     if (!personaKey) return null;
     try {
@@ -245,14 +223,15 @@ async function getStudioPersonaAvatar(personaKey) {
 }
 
 /** Everyone switched on in the row of faces, with the text that describes them. */
-function getStudioPeople() {
+async function getStudioPeople() {
     const settings = getSettings();
+    await loadCharacterCards(settings.studio_selected_characters || []);
     const userName = (power_user.personas || {})[settings.studio_selected_persona] || name1 || 'User';
     const people = (settings.studio_selected_characters || []).map(name => (
-        { name, description: getEffectiveCharacterDescriptionForStudio(name) }
+        { name, description: getEffectiveCharacterDescriptionByName(name) }
     ));
     if (settings.studio_include_persona && settings.studio_selected_persona) {
-        people.push({ name: userName, description: getStudioPersonaDescription(settings.studio_selected_persona), isPersona: true });
+        people.push({ name: userName, description: getPersonaDescription(settings.studio_selected_persona), isPersona: true });
     }
     return people.filter(({ description }) => description)
         .map(person => ({ ...person, text: describePerson(person.name, person.description, userName) }));
@@ -282,7 +261,7 @@ async function enhanceStudioPrompt() {
     btn.addClass('nig_btn_disabled').find('i').removeClass('fa-wand-magic-sparkles').addClass('fa-spinner fa-spin');
 
     try {
-        const people = getStudioPeople();
+        const people = await getStudioPeople();
         const request = buildEnhanceRequest(rawPrompt, {
             people: people.map(({ text }) => text),
             style: settings.studio_style_prefix,
@@ -422,7 +401,7 @@ async function generateStudioImage() {
         // NovelAI needs them as tags, which only Enhance can do.
         if (format !== 'nai') {
             const alreadyDescribed = isEnhanced ? settings.studio_enhanced.people : [];
-            const missing = getStudioPeople()
+            const missing = (await getStudioPeople())
                 .filter(({ isPersona }) => isPersona || settings.studio_include_descriptions)
                 .filter(({ name }) => !alreadyDescribed.includes(name));
             const heading = '\n\nCharacters:\n';
