@@ -25,6 +25,24 @@ export function toImageDataUrl(base64) {
     return `data:${detectImageType(base64).mimeType};base64,${base64}`;
 }
 
+/** Cleans a description, keeping text in code blocks and the old placeholders, which some cards use. */
+export function cleanDescription(text) {
+    return cleanText(String(text || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/^```.*$/gm, '')
+        .replace(/<BOT>/gi, '{{char}}')
+        .replace(/<USER>/gi, '{{user}}'));
+}
+
+/** The saved description, or else the original from the card or persona. Never shortened: text models need all of it. */
+export function pickDescription(saved, original) {
+    const own = cleanDescription(saved);
+    const full = cleanDescription(original);
+    // Until 2.3.2 the Characters tab only showed 1000 characters, so Save could store a cut copy.
+    const isCutCopy = own.length >= 900 && own.length <= 1000 && full.length > own.length && full.startsWith(own);
+    return isCutCopy ? full : own || full;
+}
+
 /**
  * Clean text from HTML tags, markdown, and other formatting
  */
@@ -32,8 +50,8 @@ export function cleanText(text) {
     if (!text) return '';
 
     return text
-        // Remove HTML tags
-        .replace(/<[^>]*>/g, '')
+        // Remove HTML tags, but not "<3" or "under < 50 kg"
+        .replace(/<[a-z/!][^>]*>/gi, '')
         // Remove markdown bold/italic
         .replace(/\*\*([^*]+)\*\*/g, '$1')
         .replace(/\*([^*]+)\*/g, '$1')

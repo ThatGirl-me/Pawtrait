@@ -102,7 +102,8 @@ async function startServer() {
     baseUrl = `http://127.0.0.1:${port}`;
     server = spawn(process.execPath, [
         '--no-warnings', 'server.js', '--port', port, '--dataRoot', DATA_DIR, '--browserLaunchEnabled', 'false',
-    ], { cwd: HOST_DIR });
+        // The harder case: the app only knows the names of characters until they are opened.
+    ], { cwd: HOST_DIR, env: { ...process.env, SILLYTAVERN_PERFORMANCE_LAZYLOADCHARACTERS: 'true' } });
     for (const stream of [server.stdout, server.stderr]) stream.on('data', data => { serverLog += data; });
     server.on('exit', code => { serverLog += `\nServer stopped with code ${code}`; });
     await until(async () => {
@@ -351,6 +352,77 @@ test('descriptions follow the request, and are not repeated after Enhance', asyn
     assert.match(enhanced, /painted by the profile/);
     assert.doesNotMatch(enhanced, /very long cat/);
     await page.evaluate(() => { window.SillyTavern.getContext().extensionSettings.pawtrait.studio_selected_characters = []; });
+});
+
+test('the text model gets whole character descriptions', async () => {
+    const card = `Miso is an innkeeper. ${'She has soft ginger fur. '.repeat(360)}Her tail ends in white.`;
+    const isShallow = await page.evaluate(async (description) => {
+        const context = window.SillyTavern.getContext();
+        for (const name of ['Miso', 'Taro']) {
+            const response = await fetch('/api/characters/create', {
+                method: 'POST',
+                headers: context.getRequestHeaders(),
+                body: JSON.stringify({ ch_name: name, description: description.replace('Miso', name), first_mes: 'Hello' }),
+            });
+            if (!response.ok) throw new Error(`Creating ${name} failed: ${await response.text()}`);
+        }
+        await context.getCharacters();
+        const find = name => window.SillyTavern.getContext().characters.find(character => character.name === name);
+        return ['Miso', 'Taro'].map(name => find(name).shallow && !find(name).description);
+    }, card);
+    assert.deepEqual(isShallow, [true, true], 'The app should only know the names yet');
+    const lastSystemMessage = () => chatRequests.at(-1).messages[0].content;
+    const taro = card.replace('Miso', 'Taro');
+
+    // Enhance, with a copy of the card that an older version saved cut short.
+    await page.evaluate(async (cut) => {
+        const settings = window.SillyTavern.getContext().extensionSettings.pawtrait;
+        settings.char_descriptions.Miso = cut;
+        settings.studio_selected_characters = ['Miso'];
+        $('#nig_studio_prompt').val('Miso waves').trigger('input');
+        $('#nig_studio_enhance_btn').trigger('click');
+        while ($('#nig_studio_enhance_btn').hasClass('nig_btn_disabled')) await new Promise(resolve => setTimeout(resolve, 50));
+        delete settings.char_descriptions.Miso;
+        settings.studio_selected_characters = [];
+    }, card.slice(0, 1000).trim());
+    assert.ok(lastSystemMessage().includes(card), 'Enhance');
+
+    // Summarize in a group chat, where the app names no current character. Taro speaks, and Miso is an extra face.
+    await page.evaluate(async () => {
+        const context = window.SillyTavern.getContext();
+        context.extensionSettings.pawtrait.active_characters = ['Miso'];
+        const members = ['Miso', 'Taro'].map(name => context.characters.find(character => character.name === name).avatar);
+        const response = await fetch('/api/groups/create', {
+            method: 'POST',
+            headers: context.getRequestHeaders(),
+            body: JSON.stringify({ name: 'Inn', members, chat_id: 'inn', chats: ['inn'] }),
+        });
+        const { id } = await response.json();
+        await context.getCharacters();
+        await (await import('/scripts/group-chats.js')).openGroupById(id);
+    });
+    await page.waitForFunction(() => window.SillyTavern.getContext().groupId);
+    await page.waitForFunction(() => window.SillyTavern.getContext().chat.length >= 1);
+    await page.evaluate(async () => {
+        const context = window.SillyTavern.getContext();
+        context.chat.push({ name: 'Taro', is_user: false, mes: 'Taro pours tea.', send_date: 1, extra: {} });
+        context.addOneMessage(context.chat.at(-1));
+        await context.eventSource.emit(context.eventTypes.CHARACTER_MESSAGE_RENDERED, context.chat.length - 1);
+    });
+    await page.locator('.mes').last().locator('.nig_message_edit').dispatchEvent('click');
+    await page.locator('.nig_edit_overlay').waitFor();
+    const count = chatRequests.length;
+    await page.evaluate(() => {
+        $('.nig_include_active_char[data-char-name="Miso"]').prop('checked', true);
+        $('#nig_summarize_btn').trigger('click');
+    });
+    await until(() => chatRequests.length > count, 'the Summarize request');
+    assert.ok(lastSystemMessage().includes(`[must appear] Miso: ${card}`), 'Summarize, extra face');
+    assert.ok(lastSystemMessage().includes(`Taro: ${taro}`), 'Summarize, speaker in a group');
+    await page.evaluate(() => {
+        $('.nig_edit_cancel').trigger('click');
+        window.SillyTavern.getContext().extensionSettings.pawtrait.active_characters = [];
+    });
 });
 
 test('settings are saved', async () => {
